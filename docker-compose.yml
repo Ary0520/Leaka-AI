@@ -119,7 +119,10 @@ services:
     volumes:
       - screenshots:/data/screenshots
     networks: [revguard]
-    command: celery -A app.celery_app.celery_app worker --loglevel=info --concurrency=2
+    # -B embeds celery beat (memory queue drain + compaction schedule) in this
+    # single worker. Run exactly ONE worker container with -B; to scale workers,
+    # move beat into its own service instead.
+    command: celery -A app.celery_app.celery_app worker -B -s /tmp/celerybeat-schedule --loglevel=info --concurrency=2
 
   frontend:
     build:

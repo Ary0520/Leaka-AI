@@ -28,6 +28,21 @@ celery_app.conf.update(
     task_default_queue="revguard_default",
 )
 
+# Periodic maintenance (run by celery beat; docker-compose starts the worker
+# with -B). Both tasks are idempotent and safe to run repeatedly.
+celery_app.conf.beat_schedule = {
+    # Retry durably-queued memory writes (backoff is enforced per row).
+    "drain-memory-queue": {
+        "task": "app.graph_worker.drain_memory_queue",
+        "schedule": 60.0,
+    },
+    # Enforce memory retention/compaction (bounded growth per node).
+    "compact-memory": {
+        "task": "app.graph_worker.compact_memory",
+        "schedule": 6 * 60 * 60.0,
+    },
+}
+
 # Ensure our tasks modules are discovered
 celery_app.autodiscover_tasks([
     "app.worker", "app.explore_worker", "app.graph_worker", "app.repo_worker",
