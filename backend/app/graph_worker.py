@@ -33,6 +33,7 @@ from datetime import datetime
 from typing import Optional
 
 from sqlalchemy import text as sql_text
+from sqlalchemy.exc import IntegrityError
 
 from .celery_app import celery_app
 from .config import settings
@@ -52,7 +53,9 @@ from .models import (
     SnapshotMember,
     CoverageVerdict,
     CoverageLink,
+    Environment,
     TestCase,
+    TestFixture,
     TestRun,
     TestRunStatus,
 )
@@ -946,9 +949,8 @@ def recompute_coverage(application_id: int, reason: str = "manual") -> dict:
             )
             key_risk[n.canonical_key] = RISK.score_node(rn, risk_graph, signals)
 
-        # Candidate tests: this owner's test cases (coverage is owner-scoped).
-        tests = db.query(TestCase).filter(TestCase.owner_id == owner_id).all() if owner_id else \
-            db.query(TestCase).all()
+        # Candidate tests: this owner's tests that belong to THIS application.
+        tests = _candidate_tests(db, app_row, owner_id)
 
         # Authoritative links for this application → {(node_id, test_id): source}
         links = db.query(CoverageLink).filter(CoverageLink.application_id == application_id).all()
@@ -1006,25 +1008,80 @@ def recompute_coverage(application_id: int, reason: str = "manual") -> dict:
         db.close()
 
 
-def _upsert_verdict(db, owner_id, application_id: int, verdict: COV.CoverageVerdict) -> None:
-    row = (
+def _host_of(url: Optional[str]) -> str:
+    """Lower-cased host[:port] of a URL ('' when none/unparseable)."""
+    if not url:
+        return ""
+    from urllib.parse import urlsplit
+    try:
+        return (urlsplit(url if "://" in url else f"//{url}").netloc or "").lower()
+    except ValueError:
+        return ""
+
+
+def _candidate_tests(db, app_row: Application, owner_id: Optional[str]) -> list:
+    """
+    Tests that belong to this application: owner-scoped (NULL owner only matches
+    NULL-owner tests) AND at least one of
+      - an environment or fixture of this application,
+      - a coverage link in this application,
+      - a target URL on the application's host or one of its environments' hosts.
+    A test for another application of the same owner is never a candidate.
+    """
+    q = db.query(TestCase)
+    q = q.filter(TestCase.owner_id == owner_id) if owner_id else q.filter(TestCase.owner_id.is_(None))
+    owned = q.all()
+
+    envs = db.query(Environment).filter(Environment.application_id == app_row.id).all()
+    env_ids = {e.id for e in envs}
+    fixture_ids = {fid for (fid,) in db.query(TestFixture.id).filter(
+        TestFixture.application_id == app_row.id).all()}
+    linked_ids = {tid for (tid,) in db.query(CoverageLink.test_case_id).filter(
+        CoverageLink.application_id == app_row.id).all()}
+    hosts = {h for h in [_host_of(app_row.base_url)] + [_host_of(e.base_url) for e in envs] if h}
+
+    out = []
+    for t in owned:
+        if (t.id in linked_ids
+                or (t.environment_id is not None and t.environment_id in env_ids)
+                or (t.fixture_id is not None and t.fixture_id in fixture_ids)
+                or (_host_of(t.target_url) in hosts and _host_of(t.target_url))):
+            out.append(t)
+    return out
+
+
+def _find_verdict(db, application_id: int, node_id: int):
+    return (
         db.query(CoverageVerdict)
         .filter(CoverageVerdict.application_id == application_id,
-                CoverageVerdict.node_id == verdict.node_id)
+                CoverageVerdict.node_id == node_id)
         .first()
     )
+
+
+def _upsert_verdict(db, owner_id, application_id: int, verdict: COV.CoverageVerdict) -> None:
+    row = _find_verdict(db, application_id, verdict.node_id)
     evidence_json = _dump_json(COV.verdict_to_evidence_list(verdict))
     milli = COV.confidence_to_milli(verdict.confidence)
     if row is None:
-        db.add(CoverageVerdict(
-            owner_id=owner_id, application_id=application_id, node_id=verdict.node_id,
-            state=verdict.state, confidence_milli=milli, evidence=evidence_json,
-        ))
-    else:
-        row.state = verdict.state
-        row.confidence_milli = milli
-        row.evidence = evidence_json
-        row.updated_at = datetime.utcnow()
+        # A concurrent recompute may insert the same (app, node) between our
+        # lookup and this insert. Insert inside a SAVEPOINT; on a UNIQUE
+        # violation fall through to updating the row that won the race.
+        try:
+            with db.begin_nested():
+                db.add(CoverageVerdict(
+                    owner_id=owner_id, application_id=application_id, node_id=verdict.node_id,
+                    state=verdict.state, confidence_milli=milli, evidence=evidence_json,
+                ))
+            return
+        except IntegrityError:
+            row = _find_verdict(db, application_id, verdict.node_id)
+            if row is None:
+                raise
+    row.state = verdict.state
+    row.confidence_milli = milli
+    row.evidence = evidence_json
+    row.updated_at = datetime.utcnow()
 
 
 def _flag_orphan_links(db, application_id: int) -> None:

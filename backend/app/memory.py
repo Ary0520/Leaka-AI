@@ -27,6 +27,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Optional
@@ -292,30 +293,70 @@ def retrieve(
     results: list[RetrievedMemory] = []
     seen_ids: set[int] = set()
 
-    # ── Identity lookup (always available) ─────────────────────────────────
+    # -- Semantic search first when an intent/query is given (best-effort) --
+    # Ranking by similarity to the intent means retrieve(k=1) returns the
+    # locator that matches what the caller is looking for, not merely the
+    # newest one for the node.
+    if query:
+        try:
+            for r in _semantic_search(db, application_id, owner_id=owner_id, query=query,
+                                      k=k, node_id=node_id, kind=kind):
+                if r.id not in seen_ids:
+                    seen_ids.add(r.id)
+                    results.append(r)
+        except Exception as exc:  # noqa: BLE001 - identity-only fallback (R5.9)
+            logger.info("memory semantic retrieval degraded to identity-only: %s", exc)
+
+    # -- Identity lookup (always available) --
     q = db.query(MemoryItem).filter(MemoryItem.application_id == application_id)
     q = _scope_owner(q, MemoryItem, owner_id)
     if node_id is not None:
         q = q.filter(MemoryItem.node_id == node_id)
     if kind is not None:
         q = q.filter(MemoryItem.kind == kind)
-    for row in q.order_by(MemoryItem.id.desc()).limit(k).all():
-        if row.id not in seen_ids:
-            seen_ids.add(row.id)
-            results.append(_row_to_retrieved(row))
-
-    # ── Semantic search (optional, best-effort) ────────────────────────────
     if query:
-        try:
-            sem = _semantic_search(db, application_id, owner_id=owner_id, query=query, k=k)
-            for r in sem:
-                if r.id not in seen_ids:
-                    seen_ids.add(r.id)
-                    results.append(r)
-        except Exception as exc:  # noqa: BLE001 — identity-only fallback (R5.9)
-            logger.info("memory semantic retrieval degraded to identity-only: %s", exc)
+        # No (or too few) semantic hits: rank a wider identity pool by lexical
+        # overlap with the query so intent still matters on SQLite / no embedder.
+        pool = [_row_to_retrieved(r) for r in
+                q.order_by(MemoryItem.id.desc()).limit(max(k * 10, 100) if k else 500).all()
+                if r.id not in seen_ids]
+        scored = [(_lexical_score(query, p.payload), p) for p in pool]
+        # Stable sort: ties keep the newest-first order from the query.
+        scored.sort(key=lambda sp: -sp[0])
+        for score, p in scored:
+            p.similarity = score if score > 0 else None
+            seen_ids.add(p.id)
+            results.append(p)
+    else:
+        for row in q.order_by(MemoryItem.id.desc()).limit(k).all():
+            if row.id not in seen_ids:
+                seen_ids.add(row.id)
+                results.append(_row_to_retrieved(row))
 
     return results[:k] if k else results
+
+
+_TOKEN_RE = re.compile(r"[a-z0-9]+")
+
+
+def _tokens(text: str) -> set[str]:
+    return set(_TOKEN_RE.findall((text or "").lower()))
+
+
+def _lexical_score(query: str, payload: dict) -> float:
+    """Fraction of query tokens present in the payload's descriptive text (0..1)."""
+    q = _tokens(query)
+    if not q:
+        return 0.0
+    parts = []
+    for key in ("description", "intent", "summary", "element_text", "selector",
+                "css", "xpath", "text", "label", "name"):
+        v = (payload or {}).get(key)
+        if v:
+            parts.append(str(v))
+    if not parts:
+        parts.append(json.dumps(payload or {}, sort_keys=True, default=str))
+    return len(q & _tokens(" ".join(parts))) / len(q)
 
 
 def _scope_owner(query, model, owner_id: Optional[str]):
@@ -330,7 +371,8 @@ def _scope_owner(query, model, owner_id: Optional[str]):
 
 
 def _semantic_search(
-    db: Session, application_id: int, *, owner_id: Optional[str], query: str, k: int
+    db: Session, application_id: int, *, owner_id: Optional[str], query: str, k: int,
+    node_id: Optional[int] = None, kind: Optional[str] = None,
 ) -> list[RetrievedMemory]:
     """
     pgvector cosine search over `embeddings` for this owner+app, joined to the
@@ -352,6 +394,15 @@ def _semantic_search(
     # `dim` is a trusted integer from the active embedder (never user input), so
     # interpolating it into the vector cast is safe; all values are bound params.
     dim = int(embedder.dim)
+    params: dict = {"qvec": _PgVector(qvec), "app": application_id, "owner": owner_id,
+                    "model": embedder.model_id, "dim": dim, "k": k}
+    extra = ""
+    if node_id is not None:
+        extra += " AND mi.node_id = :node_id"
+        params["node_id"] = node_id
+    if kind is not None:
+        extra += " AND mi.kind = :kind"
+        params["kind"] = kind
     rows = db.execute(
         sql_text(
             f"""
@@ -363,12 +414,12 @@ def _semantic_search(
               AND (:owner IS NULL OR mi.owner_id = :owner)
               AND e.model_id = :model
               AND e.dim = :dim
+              {extra}
             ORDER BY distance ASC
             LIMIT :k
             """
         ),
-        {"qvec": _PgVector(qvec), "app": application_id, "owner": owner_id,
-         "model": embedder.model_id, "dim": dim, "k": k},
+        params,
     ).fetchall()
 
     if not rows:

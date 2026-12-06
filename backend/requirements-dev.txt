@@ -1,0 +1,9 @@
+# Test / dev dependencies. Install on top of requirements.txt:
+#   pip install -r requirements.txt -r requirements-dev.txt
+# Tests run on the default SQLite fallback (leave DATABASE_URL unset), need no
+# network, no LLM/API keys, no browsers and no sentence-transformers model.
+pytest>=8.0.0
+hypothesis>=6.100.0
+# Starlette's TestClient needs httpx (also pulled in by browser-use).
+httpx>=0.27.0
+numpy>=1.26

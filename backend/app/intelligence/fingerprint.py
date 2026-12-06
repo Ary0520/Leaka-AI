@@ -158,10 +158,12 @@ def compute_canonical_key(discovery: Discovery) -> str:
     The stable identity of a node within its application.
 
     Rule (design 1.2):
-      - PRIMARY: node_type + normalized url_signature + text_signature.
-        In modern SPAs, the URL alone is insufficient to distinguish states 
-        (e.g. modals, tabs). The label (text) acts as the differentiator.
-      - FALLBACK (URL-less nodes): node_type + text_signature.
+      - PRIMARY: node_type + normalized url_signature (when a URL exists).
+        node_type separates different kinds of node that share a URL (a page
+        vs its form vs a modal). Free text is deliberately NOT part of the
+        key: rewording a label must not mint a new node, which would orphan
+        coverage links and manual overrides.
+      - FALLBACK (URL-less nodes like modals/forms): node_type + text_signature.
 
     Deterministic: same discovery -> same key, always (Property 2).
     """
@@ -169,7 +171,7 @@ def compute_canonical_key(discovery: Discovery) -> str:
     node_type = (discovery.node_type or "page").strip().lower()
 
     if fp.url_signature:
-        basis = f"{node_type}|url|{fp.url_signature}|text|{fp.text_signature}"
+        basis = f"{node_type}|url|{fp.url_signature}"
     else:
         # No URL -> identity falls back to the (stable) text signature.
         basis = f"{node_type}|text|{fp.text_signature}"
@@ -181,8 +183,8 @@ def compute_canonical_key(discovery: Discovery) -> str:
 # Identity match score (discovery vs an existing node's stored signatures)
 # ---------------------------------------------------------------------------
 # Weights sum to 1.0. url dominates; the rest break ties / handle URL-less nodes.
-_W_URL = 0.40
-_W_TEXT = 0.40
+_W_URL = 0.60
+_W_TEXT = 0.20
 _W_DOM = 0.12
 _W_ARIA = 0.08
 
