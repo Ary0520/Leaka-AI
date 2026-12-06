@@ -1,0 +1,78 @@
+name: Bug report
+description: Something in Leaka doesn't work as it should
+labels: ["bug", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Security issues go to [SECURITY.md](https://github.com/Ary0520/Leaka-AI/blob/main/SECURITY.md), not here.**
+        Remove any passwords, API keys, cookies or customer data before posting.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Create a test with prompt "..."
+        2. Run it against ...
+        3. See ...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Test runs / browser agent
+        - Explore / app graph / coverage
+        - Login / auth strategies / extension
+        - Integrations (Slack, Jira, Linear, GitHub, email)
+        - MCP server
+        - Dashboard / frontend
+        - Setup / Docker / install
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Leaka version or commit
+      placeholder: e.g. main @ 1a2b3c4
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model provider and model
+      placeholder: e.g. openrouter / anthropic/claude-sonnet-4.5
+  - type: dropdown
+    id: setup
+    attributes:
+      label: How are you running Leaka?
+      options:
+        - Local (uvicorn + npm run dev)
+        - Docker Compose
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Backend or worker logs around the failure. Redact secrets.
+      render: shell
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and this isn't a duplicate.
+          required: true
+        - label: I removed secrets and personal data from this report.
+          required: true
