@@ -32,17 +32,16 @@ jobs:
             backend/requirements-dev.txt
 
       # The suite runs on the default SQLite fallback and needs no network,
-      # API keys or browsers. Skip the heavy optional deps it never imports:
-      # browser-use + playwright (agent engine / Chromium) and
-      # sentence-transformers (pulls torch; embeddings degrade to identity-only).
+      # API keys or browser binaries.
+      # sentence-transformers is skipped: it pulls torch and the suite never
+      # needs it (embeddings degrade to identity-only). browser-use and the
+      # playwright package are installed because worker tests import them;
+      # no browser binaries are downloaded.
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          grep -vE '^(browser-use|playwright|sentence-transformers)' requirements.txt > /tmp/requirements-ci.txt
+          grep -vE '^sentence-transformers' requirements.txt > /tmp/requirements-ci.txt
           pip install -r /tmp/requirements-ci.txt -r requirements-dev.txt
-          # TEMPORARY: `mcp` is not yet declared in requirements.txt (pending the
-          # branch that adds it). Remove this line once requirements.txt has it.
-          pip install "mcp<2"
 
       - name: Run tests
         env:
