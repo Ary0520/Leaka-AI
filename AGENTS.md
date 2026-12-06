@@ -17,14 +17,15 @@ Humans: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 | Path | What it is |
 |---|---|
-| `backend/app/main.py` | FastAPI app and most HTTP endpoints |
-| `backend/app/routers/` | Endpoint groups split out of `main.py` (runner API) |
+| `backend/app/main.py` | FastAPI app creation, middleware, startup (auth check, migrations, demo seed), MCP mount and `include_router` calls. No endpoints; routers must never import it |
+| `backend/app/routers/` | One `APIRouter` module per feature: `settings`, `dashboard`, `system` (health, LLM test), `demo`, `test_cases`, `suites`, `runs` (enqueue, status, cancel, screenshots), `ci_webhook`, `integrations` (Linear, Jira, email, Slack alerts), `slack` (settings, OAuth), `onboarding`, `applications`, `environments` (and fixtures), `explore`, `graph`, `coverage`, `memory`, `repos` (repo connect, GitHub webhook, PR intelligence), `quarantine` (and run groups), `workspaces`, `vault` (extension), `api_keys`, `runner` (self-hosted runner API) |
+| `backend/app/deps.py`, `backend/app/dispatch.py` | `deps.py`: helpers shared by routers (ownership lookups, audit log, global-integrations guard). `dispatch.py`: `_dispatch_run_task` / `_dispatch_explore_task` (Celery or in-process), also used by the MCP server and worker |
 | `backend/app/worker.py` | `run_browser_test` Celery task: builds the agent prompt, runs browser-use, stores results, sends alerts |
 | `backend/app/explore_worker.py` | Explore task: the agent maps an app into pages, forms and flows |
 | `backend/app/graph_worker.py` | Reconciles explore results into the app graph; coverage and risk recompute |
 | `backend/app/intelligence/` | Pure engines: fingerprint, reconciliation, relationships, risk, coverage, mapping, RCA, recovery |
 | `backend/app/memory.py`, `intelligence/embeddings.py` | Long-term memory (locators, timings, auth patterns); pgvector on Postgres |
-| `backend/app/integrations/` | Slack, Jira, GitHub clients (Linear and email live in `main.py` / `worker.py`) |
+| `backend/app/integrations/` | Slack, Jira, GitHub clients (Linear and email live in `routers/integrations.py` / `worker.py`) |
 | `backend/app/mcp_server.py` | MCP tools served at `/api/mcp` |
 | `backend/app/models.py`, `schemas.py`, `migrations.py` | SQLAlchemy models, Pydantic schemas, additive boot-time migrations |
 | `backend/app/auth.py`, `secrets_store.py` | Supabase JWT and API-key auth; Fernet encryption for stored secrets |
