@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { Session, User } from "@supabase/supabase-js";
 import { setAuthToken } from "@/lib/api";
+import { getAuthMode, LOCAL_USER } from "@/lib/auth-mode";
 
 // ── Auth context ──────────────────────────────────────────────────────────────
 interface AuthContextValue {
@@ -59,6 +60,16 @@ export function ReactQueryProvider({ children }: { children: React.ReactNode }) 
   });
 
   useEffect(() => {
+    if (getAuthMode() === "local") {
+      // No sign-in: the backend treats every request as the fixed local admin.
+      setAuthState({
+        user: { ...LOCAL_USER } as unknown as User,
+        session: null,
+        loading: false,
+      });
+      setAuthToken(null);
+      return;
+    }
     const supabase = createClient();
 
     // Get initial session

@@ -13,6 +13,7 @@ Verified against:
 import hashlib
 import logging
 import os
+import sys
 import threading
 from datetime import datetime
 from typing import Any, Optional
@@ -27,6 +28,119 @@ from .config import settings
 logger = logging.getLogger("revguard.auth")
 
 _bearer = HTTPBearer(auto_error=False)
+
+
+# ── Auth mode: "supabase" (multi-user) or "local" (single user, no sign-in) ───
+# LEAKA_AUTH_MODE=local   every request is one fixed local admin user. Meant for a
+#                         self-hosted instance on your own machine; it has NO login,
+#                         so it refuses to start unless bound to localhost (or
+#                         LEAKA_LOCAL_MODE_ALLOW_REMOTE=true).
+# LEAKA_AUTH_MODE=supabase  Supabase JWTs (needs SUPABASE_JWKS_URL).
+# unset                   supabase when SUPABASE_JWKS_URL is set, local when no
+#                         SUPABASE_* variable is set. A half-configured Supabase
+#                         (only SUPABASE_URL) is an ERROR, never a silent local mode.
+LOCAL_USER_ID = "00000000-0000-4000-8000-000000000001"
+LOCAL_USER_EMAIL = "admin@localhost"
+_LOOPBACK_HOSTS = {"localhost", "::1", "[::1]"}
+
+
+class AuthConfigError(RuntimeError):
+    """The auth environment is inconsistent; the server must not guess."""
+
+
+def local_user() -> dict[str, Any]:
+    return {
+        "sub": LOCAL_USER_ID,
+        "email": LOCAL_USER_EMAIL,
+        "role": "authenticated",
+        "user_metadata": {"full_name": "Local admin"},
+        "is_local": True,
+    }
+
+
+def auth_mode() -> str:
+    """Resolve the auth mode from the environment, or raise AuthConfigError."""
+    explicit = os.getenv("LEAKA_AUTH_MODE", "").strip().lower()
+    jwks = (os.getenv("SUPABASE_JWKS_URL") or "").strip()
+    url = (os.getenv("SUPABASE_URL") or "").strip()
+    if explicit not in ("", "local", "supabase"):
+        raise AuthConfigError(f"LEAKA_AUTH_MODE={explicit!r} is not valid; use 'local' or 'supabase'.")
+    if explicit == "local":
+        if jwks or url:
+            raise AuthConfigError(
+                "LEAKA_AUTH_MODE=local but SUPABASE_URL / SUPABASE_JWKS_URL is also set. Remove the "
+                "Supabase variables for local mode, or set LEAKA_AUTH_MODE=supabase."
+            )
+        return "local"
+    if explicit == "supabase":
+        if not jwks:
+            raise AuthConfigError("LEAKA_AUTH_MODE=supabase requires SUPABASE_JWKS_URL to be set.")
+        return "supabase"
+    if jwks:
+        return "supabase"
+    if url:
+        raise AuthConfigError(
+            "SUPABASE_URL is set but SUPABASE_JWKS_URL is not: Supabase is half-configured. Set "
+            "SUPABASE_JWKS_URL (https://<project>.supabase.co/auth/v1/.well-known/jwks.json), or remove "
+            "SUPABASE_URL to run in single-user local mode (LEAKA_AUTH_MODE=local)."
+        )
+    return "local"
+
+
+def is_local_mode() -> bool:
+    """True in local mode. Never raises: a broken config counts as 'not local'
+    (the API refuses to start in that case, see validate_auth_config)."""
+    try:
+        return auth_mode() == "local"
+    except AuthConfigError:
+        return False
+
+
+def _bind_host() -> str:
+    """The address the server is reachable on. LEAKA_BIND_HOST wins (set it when a
+    container or proxy publishes the port); else `--host` from the command line;
+    else uvicorn's default, 127.0.0.1."""
+    env = os.getenv("LEAKA_BIND_HOST", "").strip()
+    if env:
+        return env
+    argv = sys.argv
+    for i, arg in enumerate(argv):
+        if arg == "--host" and i + 1 < len(argv):
+            return argv[i + 1].strip()
+        if arg.startswith("--host="):
+            return arg.split("=", 1)[1].strip()
+    return "127.0.0.1"
+
+
+def _is_loopback(host: str) -> bool:
+    host = host.strip().lower()
+    return host in _LOOPBACK_HOSTS or host == "127.0.0.1" or host.startswith("127.")
+
+
+def validate_auth_config() -> str:
+    """Call at API startup. Returns the mode, or raises AuthConfigError."""
+    mode = auth_mode()
+    if mode != "local":
+        return mode
+    host = _bind_host()
+    allow_remote = os.getenv("LEAKA_LOCAL_MODE_ALLOW_REMOTE", "").strip().lower() in ("1", "true", "yes")
+    if not _is_loopback(host) and not allow_remote:
+        raise AuthConfigError(
+            f"Local auth mode has no login, and this server is bound to {host!r}, not localhost. "
+            "Anyone who can reach it would be the admin. Bind to 127.0.0.1 (set LEAKA_BIND_HOST=127.0.0.1 "
+            "if a container publishes the port on loopback only), configure Supabase, or set "
+            "LEAKA_LOCAL_MODE_ALLOW_REMOTE=true if you accept that risk (e.g. behind your own auth proxy)."
+        )
+    logger.warning(
+        "LOCAL AUTH MODE: there is no login. Every request is treated as the admin user %s. "
+        "Bound to %s%s. Do not expose this instance to a network you do not trust.",
+        LOCAL_USER_EMAIL,
+        host,
+        " (LEAKA_LOCAL_MODE_ALLOW_REMOTE=true: REMOTE ACCESS IS OPEN TO ANYONE WHO CAN REACH IT)"
+        if allow_remote and not _is_loopback(host)
+        else "",
+    )
+    return mode
 
 # ── JWKS cache ────────────────────────────────────────────────────────────────
 _jwks_cache: Optional[dict[str, Any]] = None
@@ -79,6 +193,8 @@ def verify_token(token: str) -> dict[str, Any]:
     Verify a Supabase JWT and return its claims.
     Supports ES256 (asymmetric, default for new projects) and HS256 (legacy).
     """
+    if is_local_mode():
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "JWT sign-in is disabled in local auth mode")
     try:
         header = jwt.get_unverified_header(token)
     except JWTError as exc:
@@ -118,8 +234,11 @@ def get_current_user(
     """
     FastAPI dependency — extracts and verifies the Supabase Bearer token.
     Returns the JWT payload (contains `sub` = user UUID, `email`, `role`, etc.).
-    Raises 401 if token is missing or invalid.
+    Raises 401 if token is missing or invalid. In local auth mode returns the fixed
+    local admin user for every request.
     """
+    if auth_mode() == "local":
+        return local_user()
     if not creds or not creds.credentials:
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED,
@@ -136,6 +255,8 @@ def get_current_user_optional(
     Like get_current_user but returns None instead of raising for unauthenticated requests.
     Used for endpoints that are public but show more data when authed.
     """
+    if auth_mode() == "local":
+        return local_user()
     if not creds or not creds.credentials:
         return None
     try:
@@ -164,6 +285,8 @@ def is_server_admin(user: Optional[dict[str, Any]]) -> bool:
     if not user:
         return False
     sub = str(user.get("sub") or "").lower()
+    if sub == LOCAL_USER_ID and is_local_mode():
+        return True  # the single local user is the operator
     if sub and sub in _env_list("LEAKA_ADMIN_USER_IDS"):
         return True
     email = str(user.get("email") or "").lower()
@@ -189,6 +312,8 @@ def global_integrations_allowed(owner_id: Optional[str]) -> bool:
     """
     if os.getenv("LEAKA_SINGLE_USER", "").strip().lower() in ("1", "true", "yes"):
         return True
+    if is_local_mode():
+        return True  # local mode is single-user by definition
     if not owner_id:
         return True
     return is_server_admin({"sub": owner_id})
@@ -239,6 +364,15 @@ def get_extension_user(
     """
     Authenticates the Chrome Extension using a long-lived API Key provided as Bearer token.
     """
+    if auth_mode() == "local":
+        # No sign-in in local mode: a valid API key resolves to its owner, anything
+        # else (including no header) is the local user.
+        if authorization and authorization.startswith("Bearer "):
+            api_key = lookup_api_key(db, authorization.split(" ", 1)[1].strip())
+            if api_key:
+                return {"sub": api_key.owner_id, "is_api_key": True}
+        return local_user()
+
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

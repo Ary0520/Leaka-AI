@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import React from "react";
 import { useAuth } from "@/app/providers";
 import { signOut } from "@/lib/api";
+import { getAuthMode } from "@/lib/auth-mode";
 import { Button } from "@/components/ui/button";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 
@@ -115,15 +116,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="text-xs text-muted-foreground truncate">{user.email}</div>
             </div>
           )}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="w-full justify-start gap-2 text-muted-foreground hover:text-destructive"
-            onClick={() => signOut()}
-          >
-            <LogOut className="w-4 h-4" />
-            Sign out
-          </Button>
+          {getAuthMode() !== "local" && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="w-full justify-start gap-2 text-muted-foreground hover:text-destructive"
+              onClick={() => signOut()}
+            >
+              <LogOut className="w-4 h-4" />
+              Sign out
+            </Button>
+          )}
         </div>
       </aside>
 

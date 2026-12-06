@@ -17,10 +17,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# CPU-only torch first (sentence-transformers needs it): the default wheel drags in ~3 GB of CUDA
+# libraries that a container without a GPU never uses.
+RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
+    && pip install --no-cache-dir -r requirements.txt
 
-# Install playwright chromium globally (shared between worker + api containers)
-RUN playwright install chromium --with-deps || true
+# Install playwright chromium into a fixed path, and FAIL THE BUILD if it is missing
+# (a silent failure here only shows up later as every test run erroring).
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN playwright install --with-deps chromium \
+    && python -c "import os; from playwright.sync_api import sync_playwright; p = sync_playwright().start(); path = p.chromium.executable_path; p.stop(); assert os.path.exists(path), 'chromium not installed: ' + path; print('chromium ok:', path)"
 
 COPY . .
 

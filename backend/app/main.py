@@ -35,6 +35,8 @@ from .auth import (
     get_extension_user,
     global_integrations_allowed,
     is_server_admin,
+    is_local_mode,
+    local_user,
     lookup_api_key,
 )
 from .access import (
@@ -323,12 +325,18 @@ def _redacted_db_url() -> str:
 
 @app.on_event("startup")
 def _startup():
+    # Refuse to start on an inconsistent auth config (e.g. half-configured Supabase,
+    # or local no-login mode on a non-local bind) before touching the database.
+    from .auth import validate_auth_config
+    validate_auth_config()
     init_db()
     # Run idempotent, additive migrations (pgvector extension, embeddings table,
     # and later Application Intelligence schema). Guarded internally so a
     # migration failure never blocks API startup.
     from .migrations import run_migrations
     run_migrations()
+    from .demo_seed import maybe_seed_on_startup
+    maybe_seed_on_startup()
     pb = settings.PLAYWRIGHT_BROWSERS_PATH
     logger.info(
         "Leaka AI RevGuard API starting — RUN_MODE=%s LLM=%s DB=%s PB=%s",
@@ -822,6 +830,16 @@ async def test_llm_connection(user: dict = Depends(get_current_user)):
 # ---------------------------------------------------------------------------
 # Demo seed — pre-populate example test cases for investor demos
 # ---------------------------------------------------------------------------
+@app.post("/api/demo/sample-app", status_code=201)
+def seed_sample_app_endpoint(db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
+    """
+    Idempotent per-user: creates the bundled sample app (application, environment with
+    the demo credentials, three example tests) for the caller. See app/demo_seed.py.
+    """
+    from .demo_seed import seed_sample_app
+    return seed_sample_app(db, user["sub"])
+
+
 @app.post("/api/demo/seed", status_code=201)
 def seed_demo_data(db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
     """
@@ -1533,6 +1551,11 @@ def ci_webhook(
             api_key = lookup_api_key(db, candidate)
             if api_key:
                 caller, authorized = {"sub": api_key.owner_id}, True
+
+    if not authorized and is_local_mode() and not (bearer_token or x_ci_token):
+        # Local auth mode has no sign-in: the dashboard's "trigger now" button sends
+        # no credentials and runs as the local user. A WRONG token is still refused.
+        caller, authorized = local_user(), True
 
     if not authorized:
         raise HTTPException(
