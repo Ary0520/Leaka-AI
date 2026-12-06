@@ -280,7 +280,7 @@ export function ConfigurationTab({ appId }: { appId: number }) {
                           </div>
                           <div className="space-y-2">
                             <Label className="text-xs">JSON Payload</Label>
-                            <Textarea placeholder={'{"email": "...", "password": "..."}'} value={envAuthPayload} onChange={e => setEnvAuthPayload(e.target.value)} className="font-mono text-xs h-24" />
+                            <Textarea placeholder={editingEnvId ? "Credentials are stored encrypted and never shown. Leave blank to keep the saved ones, or enter new JSON to replace them." : '{"email": "...", "password": "..."}'} value={envAuthPayload} onChange={e => setEnvAuthPayload(e.target.value)} className="font-mono text-xs h-24" />
                           </div>
                         </div>
 
@@ -324,7 +324,7 @@ export function ConfigurationTab({ appId }: { appId: number }) {
                       <div className="space-y-4 p-4 border rounded-md bg-muted/10">
                         <div className="space-y-2">
                           <Label className="text-xs">Golden State JSON (Playwright format)</Label>
-                          <Textarea placeholder={'{"cookies": [...], "origins": [...]}'} value={envAuthStateTemplate} onChange={e => setEnvAuthStateTemplate(e.target.value)} className="font-mono text-xs h-40" />
+                          <Textarea placeholder={editingEnvId ? "A saved session is stored encrypted and never shown. Leave blank to keep it, or paste new state JSON to replace it." : '{"cookies": [...], "origins": [...]}'} value={envAuthStateTemplate} onChange={e => setEnvAuthStateTemplate(e.target.value)} className="font-mono text-xs h-40" />
                           <p className="text-[10px] text-muted-foreground">Paste your pre-authenticated Playwright storage state here.</p>
                         </div>
                       </div>

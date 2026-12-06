@@ -263,9 +263,16 @@ export interface EnvironmentOut {
   auth_strategy?: string | null;
   auth_api_url?: string | null;
   auth_api_headers?: string | null;
+  // Secrets are never returned by the API: auth_payload is always null and a
+  // captured session (state_cache) is reported only through the flags/counts below.
   auth_payload?: string | null;
+  auth_payload_set?: boolean;
+  auth_api_headers_set?: boolean;
   auth_token_path?: string | null;
-  auth_state_template?: string | null;
+  auth_state_template?: string | null; // only an api_injection template containing {{token}}
+  auth_state_set?: boolean;
+  auth_state_cookie_count?: number;
+  auth_state_storage_count?: number;
   execution_location?: string | null;
   created_at: string;
 }
@@ -621,7 +628,8 @@ export const api = {
     resend: { api_key: string; api_key_set: boolean; email_from: string; email_alert_to: string };
     slack: { webhook_url: string; webhook_url_set: boolean };
     llm: { provider: string; openrouter_model: string; openai_model: string; anthropic_model: string; ollama_model: string; openrouter_key_set: boolean; openai_key_set: boolean; anthropic_key_set: boolean };
-    ci: { webhook_token: string };
+    ci: { webhook_token: string; webhook_token_set?: boolean }; // token is masked
+    is_admin?: boolean; // only server admins (LEAKA_ADMIN_EMAILS) can change global settings
   }>("/api/settings/integrations"),
   updateIntegrationSettings: (body: {
     linear_api_key?: string; linear_team_id?: string;
