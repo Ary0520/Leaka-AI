@@ -65,6 +65,14 @@ export function PricingSection() {
                     status === "loading" ? "opacity-70 scale-[0.98]" : "opacity-100 scale-100"
                   }`}
                 >
+                  <input
+                    type="text"
+                    name="company_website"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    aria-hidden="true"
+                    className="hidden"
+                  />
                   <input 
                     name="email"
                     type="email" 

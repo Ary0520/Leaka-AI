@@ -5,19 +5,31 @@ import { useEffect, useRef, useState } from "react";
 const steps = [
   {
     number: "I",
-    title: "Describe the flow",
-    description: "Write what should happen, in a sentence. \"Test checkout with a signed-in user.\"",
+    title: "Connect your app",
+    description: "Give Leaka a staging URL and a way in: a test login, your browser session synced with the extension, or a token from your auth API. Leaka then explores the app and maps its pages, forms and flows.",
   },
   {
     number: "II",
-    title: "Agent runs it",
-    description: "Leaka's browser agent executes the flow visually and checks it against what you described.",
+    title: "Describe the flow",
+    description: "Write what should happen, in a sentence: \"Sign in, add the Pro plan to the cart and check out with the test card.\" Add hard checks, like the final URL or text that must appear, if you want them.",
   },
   {
     number: "III",
-    title: "Get the verdict",
-    description: "Pass, fail, or root-cause trace — pushed straight into Jira, Linear, or Slack.",
+    title: "The agent runs it",
+    description: "A browser agent works through your app the way a user would, reading the screen instead of relying on CSS selectors. Run it from the dashboard, on a schedule from CI, or from Claude Code over MCP.",
   },
+  {
+    number: "IV",
+    title: "Get the evidence",
+    description: "Pass or fail with screenshots of every step, the network log, console errors and a likely cause. Failures go to Slack with the screenshot, and to Jira or Linear as a ticket.",
+  },
+];
+
+const exampleSteps = [
+  { ok: true, text: "Signed in as qa+staging@acme.test" },
+  { ok: true, text: "Opened Pricing, selected Pro" },
+  { ok: true, text: "Entered test card 4242 4242 4242 4242" },
+  { ok: false, text: "Clicked Pay: error banner \"Payment intent failed\"" },
 ];
 
 export function HowItWorksSection() {
@@ -75,9 +87,9 @@ export function HowItWorksSection() {
               isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
             }`}
           >
-            From English sentence
+            From one sentence
             <br />
-            <span className="text-background/50">to verdict.</span>
+            <span className="text-background/50">to a bug report.</span>
           </h2>
         </div>
 
@@ -121,7 +133,7 @@ export function HowItWorksSection() {
             ))}
           </div>
 
-          {/* Demo video (coming soon) */}
+          {/* Example run report */}
           <div className="lg:sticky lg:top-32 self-start">
             <div className="border border-background/10 overflow-hidden rounded-lg">
               {/* Window header */}
@@ -131,32 +143,39 @@ export function HowItWorksSection() {
                   <div className="w-3 h-3 rounded-full bg-background/20" />
                   <div className="w-3 h-3 rounded-full bg-background/20" />
                 </div>
-                <span className="text-xs font-mono text-background/40">demo.mp4</span>
+                <span className="text-xs font-mono text-background/40">example run · illustrative</span>
               </div>
 
-              {/* Video container */}
-              <div className="aspect-video relative flex items-center justify-center bg-background/10">
-                <div className="flex flex-col items-center gap-4 text-background/40">
-                  <svg 
-                    className="w-16 h-16 opacity-80" 
-                    fill="none" 
-                    viewBox="0 0 24 24" 
-                    stroke="currentColor"
-                  >
-                    <path 
-                      strokeLinecap="round" 
-                      strokeLinejoin="round" 
-                      strokeWidth={1.5} 
-                      d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" 
-                    />
-                    <path 
-                      strokeLinecap="round" 
-                      strokeLinejoin="round" 
-                      strokeWidth={1.5} 
-                      d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" 
-                    />
-                  </svg>
-                  <span className="font-mono text-sm tracking-wide">Demo video coming soon</span>
+              {/* Example run report (illustrative) */}
+              <div className="p-6 lg:p-8 bg-background/5 font-mono text-sm space-y-6">
+                <div>
+                  <div className="text-background/40 text-xs uppercase tracking-widest mb-2">Test</div>
+                  <div className="text-background/90 leading-relaxed">
+                    Sign in, buy the Pro plan with the test card, and check the receipt page.
+                  </div>
+                </div>
+                <div className="space-y-3">
+                  {exampleSteps.map((step) => (
+                    <div key={step.text} className="flex items-start gap-3">
+                      <span className={step.ok ? "text-green-400" : "text-red-400"}>{step.ok ? "✓" : "✗"}</span>
+                      <span className={step.ok ? "text-background/70" : "text-background"}>{step.text}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-px bg-background/10 border border-background/10">
+                  <div className="bg-foreground p-4">
+                    <div className="text-background/40 text-xs uppercase tracking-widest mb-1">Verdict</div>
+                    <div className="text-red-400">Failed at step 4</div>
+                  </div>
+                  <div className="bg-foreground p-4">
+                    <div className="text-background/40 text-xs uppercase tracking-widest mb-1">Likely cause</div>
+                    <div className="text-background">Product bug (POST /api/checkout → 500)</div>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  {["4 screenshots", "Network log", "Console errors", "Slack alert sent", "Jira ticket filed"].map((tag) => (
+                    <span key={tag} className="px-3 py-1 border border-background/15 text-background/60">{tag}</span>
+                  ))}
                 </div>
               </div>
             </div>
