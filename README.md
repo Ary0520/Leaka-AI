@@ -61,51 +61,104 @@ Database: PostgreSQL (with pgvector) in Docker Compose; SQLite works for local d
 
 ## Run it yourself
 
-**You need:** Python 3.11, Node 20, a model API key (or [Ollama](https://ollama.com)), and a free
-[Supabase](https://supabase.com) project for sign-in. A single-user local mode without Supabase, and a
-one-command Docker Compose setup, are in progress.
+### Quickstart with Docker (no Supabase, no account)
 
-**1. Supabase (sign-in).** Create a project, enable the Google auth provider (the login page uses Google),
-and add `http://localhost:3000/auth/callback` as a redirect URL.
-
-**2. Backend.** Runs on SQLite with no Redis needed in `sync_demo` mode:
+You need Docker with Compose, and a model API key (or [Ollama](https://ollama.com) on the same machine).
 
 ```bash
-git clone https://github.com/Ary0520/Leaka-AI.git && cd Leaka-AI/backend
+git clone https://github.com/Ary0520/Leaka-AI.git && cd Leaka-AI
+cp .env.example .env
+# edit .env: set SECRET_STORE_KEY (the file shows a one-line command to generate it)
+#            and one model key, e.g. LLM_PROVIDER=openai + OPENAI_API_KEY=sk-...
+docker compose up --build
+```
+
+Then open **http://localhost:3000**. There is no login: Leaka runs in single-user local mode, and you are the
+admin. The API docs are at http://localhost:8000/docs. The first build downloads a few GB (Chromium and the
+embedding libraries), so give it a few minutes.
+
+If `SECRET_STORE_KEY` is missing, Compose stops with a message telling you to set it. Compose publishes every
+port on `127.0.0.1` only, because local mode has no login: anyone who can reach the port is the admin. The
+API refuses to start in local mode on a non-local address unless you set `LEAKA_LOCAL_MODE_ALLOW_REMOTE=true`
+(only do that behind your own authentication).
+
+### Try the demo app
+
+Compose also starts a small sample shop (`demo-app`, http://localhost:8080) and, on first start, creates an
+application, an environment holding its demo login, and three example tests for you
+(set `LEAKA_SEED_DEMO=false` to skip, or create them later with `POST /api/demo/sample-app`).
+
+1. Open http://localhost:3000, go to **Tests**, and run **Sign in and see the dashboard**. It should pass.
+2. Run **Create a new order**. It should pass.
+3. Run **Checkout: promo code SAVE10 takes $10 off**. It **fails on purpose**: the demo app adds $10 instead
+   of subtracting it, so the total is $110.00, not $90.00. Open the run to see the screenshots, the steps and
+   the likely cause.
+
+The demo app's login is `demo@leaka.test` / `demo-password-123`. It is only a throwaway container. Compose lists
+`demo-app` in `LEAKA_SSRF_ALLOW_HOSTS`, so the guard that blocks private addresses lets that one host through
+(and nothing else).
+
+### Manual development setup
+
+**You need:** Python 3.11+, Node 20, a model API key (or Ollama). With no `SUPABASE_*` variables set, both
+the backend and the frontend start in local mode.
+
+```bash
+# Backend (SQLite, no Redis in sync_demo mode)
+cd backend
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 playwright install chromium
-cp .env.example .env
-```
-
-In `backend/.env` set:
-
-```bash
-RUN_MODE=sync_demo                 # run tests in the API process; use "celery" + Redis for real workloads
-SUPABASE_URL=https://<project>.supabase.co
-SUPABASE_JWKS_URL=https://<project>.supabase.co/auth/v1/.well-known/jwks.json
-LLM_PROVIDER=openai                # or anthropic | openrouter | ollama
-OPENAI_API_KEY=sk-...              # the key for the provider you chose
-```
-
-Then start the API (and leave it running in that terminal):
-
-```bash
+cp .env.example .env     # set LLM_PROVIDER and the matching key, add RUN_MODE=sync_demo,
+                         # and comment out DATABASE_URL to use SQLite instead of Postgres
 uvicorn app.main:app --reload --port 8000
 ```
 
-**3. Frontend.**
+In local mode `uvicorn` must bind to localhost (its default).
 
 ```bash
-cd ../frontend
-npm ci
-cp .env.example .env.local
-# add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to .env.local
+# Frontend (second terminal)
+cd frontend
+npm ci --legacy-peer-deps
+cp .env.example .env.local   # delete or blank the two Supabase lines for local mode
 npm run dev
 ```
 
-**4. Use it.** Open http://localhost:3000, sign in, and onboarding walks you through adding your app's staging URL,
-a way to log in, and your first test run. API docs are at http://localhost:8000/docs.
+Open http://localhost:3000. For the sample app without Docker, run
+`cd demo-app && pip install fastapi uvicorn python-multipart && uvicorn app:app --port 8080`, set
+`LEAKA_DEMO_APP_URL=http://localhost:8080` and `LEAKA_SSRF_ALLOW_HOSTS=localhost` for the backend, and call
+`POST /api/demo/sample-app`.
+
+### Optional: multi-user mode with Supabase
+
+For a shared instance with Google sign-in, set these (in `.env` for Docker, or `backend/.env` and
+`frontend/.env.local` by hand):
+
+```bash
+LEAKA_AUTH_MODE=supabase                # optional; chosen automatically when Supabase is fully configured
+SUPABASE_URL=https://<project>.supabase.co
+SUPABASE_JWKS_URL=https://<project>.supabase.co/auth/v1/.well-known/jwks.json
+NEXT_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon key>
+LEAKA_ADMIN_EMAILS=you@example.com      # who may change server-wide settings (Slack, Linear, email)
+```
+
+Create the Supabase project, enable the Google provider and add `http://localhost:3000/auth/callback` as a
+redirect URL. The `NEXT_PUBLIC_*` values are built into the frontend, so rebuild after changing them
+(`docker compose up --build`). A half-filled Supabase config is an error and never falls back to local
+mode silently.
+
+How the mode is chosen (backend `LEAKA_AUTH_MODE`, frontend `NEXT_PUBLIC_LEAKA_AUTH_MODE`; keep them the same):
+
+| Setting | Result |
+|---|---|
+| nothing set | local mode |
+| Supabase fully configured | Supabase mode |
+| Supabase half configured | startup / build error |
+| `LEAKA_AUTH_MODE=local` plus any `SUPABASE_*` | error (ambiguous) |
+
+In local mode the single user is `admin@localhost` and is the server admin, so Settings can edit the
+server-wide Slack, Linear and email integrations. API keys for the MCP server, the extension and CI work as usual.
 
 ## Use it from Claude Code (MCP)
 
