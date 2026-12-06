@@ -1,7 +1,18 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { getAuthMode } from "@/lib/auth-mode";
 
 export async function middleware(request: NextRequest) {
+  // Single-user local mode: no Supabase, no login. The sign-in page just forwards on.
+  if (getAuthMode() === "local") {
+    if (request.nextUrl.pathname === "/login") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/dashboard";
+      return NextResponse.redirect(url);
+    }
+    return NextResponse.next({ request });
+  }
+
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(

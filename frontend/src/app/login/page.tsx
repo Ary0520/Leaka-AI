@@ -1,6 +1,7 @@
 "use client";
-import { useState, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { useEffect, useState, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { getAuthMode } from "@/lib/auth-mode";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,7 +22,14 @@ function GoogleIcon() {
 function LoginContent() {
   const [loading, setLoading] = useState(false);
   const searchParams = useSearchParams();
+  const router = useRouter();
   const error = searchParams.get("error");
+  const local = getAuthMode() === "local";
+
+  // Local mode has no sign-in (middleware redirects too); this covers client navigation.
+  useEffect(() => {
+    if (local) router.replace("/dashboard");
+  }, [local, router]);
 
   const handleGoogleSignIn = async () => {
     setLoading(true);
@@ -34,6 +42,10 @@ function LoginContent() {
     });
     // Will redirect — no need to setLoading(false)
   };
+
+  if (local) {
+    return <div className="min-h-screen bg-background grid place-items-center text-sm text-muted-foreground">Opening the dashboard…</div>;
+  }
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">

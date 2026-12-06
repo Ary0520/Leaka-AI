@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getAuthMode } from "@/lib/auth-mode";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
+  if (getAuthMode() === "local") {
+    return NextResponse.redirect(`${origin}/dashboard`);
+  }
   const code = searchParams.get("code");
 
   if (code) {

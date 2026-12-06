@@ -1062,6 +1062,12 @@ export const BACKEND_URL = BASE;
 
 // Supabase sign-out helper (client-side)
 export async function signOut() {
+  const { getAuthMode } = await import("@/lib/auth-mode");
+  if (getAuthMode() === "local") {
+    // Nothing to sign out of in local mode.
+    window.location.href = "/dashboard";
+    return;
+  }
   const { createClient } = await import("@/lib/supabase/client");
   const supabase = createClient();
   await supabase.auth.signOut();

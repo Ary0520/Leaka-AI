@@ -12,7 +12,9 @@ reserved or unspecified. `safe_request` applies it to every redirect hop too.
 
 Self-hosters who legitimately test localhost / LAN staging set
 `LEAKA_ALLOW_PRIVATE_NETWORK=true`, which disables the address check (the scheme
-check and the origin restriction still apply).
+check and the origin restriction still apply). To allow only specific internal hosts
+(e.g. the bundled `demo-app` container) without opening the whole network, list their
+hostnames in `LEAKA_SSRF_ALLOW_HOSTS` (comma-separated, exact hostnames, no wildcards).
 
 Known limit: DNS is resolved once for the check and again by the HTTP client, so a
 hostile DNS server could rebind between the two. Redirects are re-validated at each
@@ -38,6 +40,11 @@ class UnsafeURLError(ValueError):
 
 def private_network_allowed() -> bool:
     return os.getenv("LEAKA_ALLOW_PRIVATE_NETWORK", "").strip().lower() in ("1", "true", "yes")
+
+
+def allowed_hosts() -> set[str]:
+    raw = os.getenv("LEAKA_SSRF_ALLOW_HOSTS", "")
+    return {h.strip().lower() for h in raw.split(",") if h.strip()}
 
 
 def _ip_is_blocked(ip: ipaddress._BaseAddress) -> bool:
@@ -86,7 +93,7 @@ def assert_public_url(url: str) -> str:
         raise UnsafeURLError("URL has no host")
     if parts.username or parts.password:
         raise UnsafeURLError("URLs with embedded credentials are not allowed")
-    if private_network_allowed():
+    if private_network_allowed() or host.lower() in allowed_hosts():
         return url
     for ip in _resolve(host, port or (443 if parts.scheme == "https" else 80)):
         if _ip_is_blocked(ip):
