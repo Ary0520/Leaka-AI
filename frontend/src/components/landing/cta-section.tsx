@@ -58,8 +58,8 @@ export function CtaSection() {
                 </h2>
 
                 <p className="text-xl text-muted-foreground mb-12 leading-relaxed max-w-xl">
-                  Join thousands of teams shipping faster with Leaka AI. 
-                  Start free, scale infinitely.
+                  Leaka is free and open source. Self-host it, point it at staging,
+                  and tell us what breaks.
                 </p>
 
                 <div className="flex flex-col sm:flex-row items-start gap-4">

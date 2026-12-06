@@ -121,7 +121,7 @@ export function HowItWorksSection() {
             ))}
           </div>
 
-          {/* Video Placeholder */}
+          {/* Demo video (coming soon) */}
           <div className="lg:sticky lg:top-32 self-start">
             <div className="border border-background/10 overflow-hidden rounded-lg">
               {/* Window header */}
@@ -156,7 +156,7 @@ export function HowItWorksSection() {
                       d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" 
                     />
                   </svg>
-                  <span className="font-mono text-sm tracking-wide">Product Demo Video Placeholder</span>
+                  <span className="font-mono text-sm tracking-wide">Demo video coming soon</span>
                 </div>
               </div>
             </div>

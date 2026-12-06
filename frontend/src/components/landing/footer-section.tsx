@@ -3,36 +3,29 @@
 import { ArrowUpRight } from "lucide-react";
 import { AnimatedWave } from "./animated-wave";
 
-const footerLinks = {
+const REPO_URL = "https://github.com/Ary0520/Leaka-AI";
+
+const footerLinks: Record<string, { name: string; href: string; badge?: string }[]> = {
   Product: [
     { name: "Features", href: "#features" },
     { name: "How it works", href: "#how-it-works" },
     { name: "Pricing", href: "#pricing" },
     { name: "Integrations", href: "#integrations" },
   ],
-  Developers: [
-    { name: "Documentation", href: "#developers" },
-    { name: "API Reference", href: "#" },
-    { name: "SDK", href: "#developers" },
-    { name: "Status", href: "#" },
+  "Open source": [
+    { name: "GitHub", href: REPO_URL },
+    { name: "Self-hosting", href: `${REPO_URL}#readme` },
+    { name: "License (AGPL-3.0)", href: `${REPO_URL}/blob/main/LICENSE` },
+    { name: "Report an issue", href: `${REPO_URL}/issues` },
   ],
-  Company: [
-    { name: "About", href: "#" },
-    { name: "Blog", href: "#" },
-    { name: "Careers", href: "#", badge: "Hiring" },
-    { name: "Contact", href: "#" },
-  ],
-  Legal: [
-    { name: "Privacy", href: "#" },
-    { name: "Terms", href: "#" },
+  Contact: [
+    { name: "Email", href: "mailto:aryansinhag@leaka.live" },
     { name: "Security", href: "#security" },
   ],
 };
 
 const socialLinks = [
-  { name: "Twitter", href: "#" },
-  { name: "GitHub", href: "#" },
-  { name: "LinkedIn", href: "#" },
+  { name: "GitHub", href: REPO_URL },
 ];
 
 export function FooterSection() {
@@ -55,7 +48,7 @@ export function FooterSection() {
               </a>
 
               <p className="text-muted-foreground leading-relaxed mb-8 max-w-xs">
-                The autonomous QA agent for revenue-critical flows. Test, verify, and scale with unprecedented confidence.
+                Open-source AI QA agent. Describe a test in plain English; an agent runs it against your app and reports back with screenshots.
               </p>
 
               {/* Social Links */}
@@ -102,7 +95,7 @@ export function FooterSection() {
         {/* Bottom Bar */}
         <div className="py-8 border-t border-foreground/10 flex flex-col md:flex-row items-center justify-between gap-4">
           <p className="text-sm text-muted-foreground">
-            2026 Leaka AI. All rights reserved.
+            © 2026 Leaka AI · Open source under AGPL-3.0
           </p>
 
           <div className="flex items-center gap-4 text-sm text-muted-foreground">

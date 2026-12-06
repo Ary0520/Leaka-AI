@@ -64,7 +64,7 @@ export function HeroSection() {
         >
           <span className="inline-flex items-center gap-3 text-sm font-mono text-muted-foreground">
             <span className="w-8 h-px bg-foreground/30" />
-            Autonomous QA for modern teams
+            Open-source AI QA agent
           </span>
         </div>
         
@@ -108,8 +108,8 @@ export function HeroSection() {
               isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
             }`}
           >
-            Your autonomous QA agent to stop maintaining brittle scripts and start shipping. 
-            Securely test, verify, and scale your revenue flows.
+            Describe a test in plain English. An AI agent logs into your app, clicks through it
+            like a user, and reports back with screenshots to Slack, Jira or Linear. Self-hosted and free.
           </p>
           
           {/* CTAs */}
@@ -123,8 +123,8 @@ export function HeroSection() {
               className="bg-foreground hover:bg-foreground/90 text-background px-8 h-14 text-base rounded-full group"
               asChild
             >
-              <a href="#pricing">
-                Start free trial
+              <a href="https://github.com/Ary0520/Leaka-AI" target="_blank" rel="noopener noreferrer">
+                View on GitHub
                 <ArrowRight className="w-4 h-4 ml-2 transition-transform group-hover:translate-x-1" />
               </a>
             </Button>
@@ -134,8 +134,8 @@ export function HeroSection() {
               className="h-14 px-8 text-base rounded-full border-foreground/20 hover:bg-foreground/5"
               asChild
             >
-              <a href="#pricing">
-                Watch demo
+              <a href="#how-it-works">
+                How it works
               </a>
             </Button>
           </div>
@@ -143,34 +143,6 @@ export function HeroSection() {
         
       </div>
       
-      {/* Stats marquee - full width outside container 
-      <div 
-        className={`absolute bottom-8 lg:bottom-12 left-0 right-0 transition-all duration-700 delay-500 ${
-          isVisible ? "opacity-100" : "opacity-0"
-        }`}
-      >
-        <div className="flex gap-16 marquee whitespace-nowrap">
-          {[...Array(2)].map((_, i) => (
-            <div key={i} className="flex gap-16">
-              {[
-                { value: "20 days", label: "saved on builds", company: "NETFLIX" },
-                { value: "98%", label: "faster deployment", company: "STRIPE" },
-                { value: "300%", label: "throughput increase", company: "LINEAR" },
-                { value: "6x", label: "faster to ship", company: "NOTION" },
-              ].map((stat) => (
-                <div key={`${stat.company}-${i}`} className="flex items-baseline gap-4">
-                  <span className="text-4xl lg:text-5xl font-display">{stat.value}</span>
-                  <span className="text-sm text-muted-foreground">
-                    {stat.label}
-                    <span className="block font-mono text-xs mt-1">{stat.company}</span>
-                  </span>
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
-      */}
       
       {/* Scroll indicator */}
       

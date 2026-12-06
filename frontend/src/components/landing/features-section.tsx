@@ -18,13 +18,13 @@ const features = [
   {
     number: "03",
     title: "Root cause, not just red/green",
-    description: "Every failure ships with a reproducible trace and a proposed fix, not just a stack trace to triage manually.",
+    description: "Every failure comes with step-by-step screenshots, the network log, console errors and an AI label for the likely cause: product bug, flaky test, environment or the test itself.",
     visual: "collab",
   },
   {
     number: "04",
-    title: "Zero data egress",
-    description: "The runner executes inside your VPC or CI. Your DOM, screenshots, and staging data never reach our servers.",
+    title: "Runs on your infrastructure",
+    description: "Self-host Leaka with Docker. Screenshots, DOM snapshots and staging credentials stay on your servers and go only to the model provider you choose.",
     visual: "security",
   },
 ];

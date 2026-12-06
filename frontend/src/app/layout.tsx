@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     default: "Leaka AI – Autonomous QA Agent Platform",
     template: "%s | Leaka AI"
   },
-  description: "Leaka AI is the enterprise autonomous QA platform. We convert plain English into robust, visual test automation that runs directly in your CI/CD pipeline without maintaining brittle scripts.",
+  description: "Leaka AI is an open-source, self-hosted AI QA agent. Describe a test in plain English; an agent runs it against your web app and reports back with screenshots to Slack, Jira or Linear.",
   keywords: ["Autonomous QA", "AI QA Agent", "Software Testing", "Leaka AI", "Test Automation", "Enterprise QA"],
   authors: [{ name: "Leaka AI" }],
   creator: "Leaka AI",
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: "https://www.leaka.live",
     title: "Leaka AI – Autonomous QA Agent Platform",
-    description: "Leaka AI is the enterprise autonomous QA platform. We convert plain English into robust, visual test automation that runs directly in your CI/CD pipeline without maintaining brittle scripts.",
+    description: "Leaka AI is an open-source, self-hosted AI QA agent. Describe a test in plain English; an agent runs it against your web app and reports back with screenshots to Slack, Jira or Linear.",
     siteName: "Leaka AI",
     images: [
       {
@@ -40,7 +40,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Leaka AI – Autonomous QA Agent Platform",
-    description: "Leaka AI is the enterprise autonomous QA platform. We convert plain English into robust, visual test automation that runs directly in your CI/CD pipeline without maintaining brittle scripts.",
+    description: "Leaka AI is an open-source, self-hosted AI QA agent. Describe a test in plain English; an agent runs it against your web app and reports back with screenshots to Slack, Jira or Linear.",
     images: ["https://www.leaka.live/og-image.png"],
   },
   robots: {

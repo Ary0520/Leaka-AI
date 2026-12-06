@@ -4,30 +4,19 @@ import { useEffect, useState, useRef } from "react";
 import { 
   SiGithub, 
   SiGithubactions, 
-  SiGitlab, 
   SiLinear, 
   SiJira, 
-  SiCircleci, 
-  SiJenkins, 
-  SiDatadog, 
-  SiBitbucket, 
-  SiPagerduty 
 } from "@icons-pack/react-simple-icons";
-import { Slack, MessageSquare } from "lucide-react";
+import { Slack, Mail, Plug } from "lucide-react";
 
 const integrations = [
   { name: "GitHub", category: "Source Control", Icon: SiGithub },
   { name: "GitHub Actions", category: "CI / CD", Icon: SiGithubactions },
-  { name: "GitLab CI", category: "CI / CD", Icon: SiGitlab },
   { name: "Linear", category: "Issue Tracking", Icon: SiLinear },
   { name: "Jira", category: "Issue Tracking", Icon: SiJira },
   { name: "Slack", category: "Alerting", Icon: Slack },
-  { name: "CircleCI", category: "CI / CD", Icon: SiCircleci },
-  { name: "Jenkins", category: "CI / CD", Icon: SiJenkins },
-  { name: "Datadog", category: "Observability", Icon: SiDatadog },
-  { name: "Bitbucket", category: "Source Control", Icon: SiBitbucket },
-  { name: "PagerDuty", category: "Incident Response", Icon: SiPagerduty },
-  { name: "Microsoft Teams", category: "Alerting", Icon: MessageSquare },
+  { name: "Email (Resend)", category: "Alerting", Icon: Mail },
+  { name: "MCP server", category: "AI agents", Icon: Plug },
 ];
 
 export function IntegrationsSection() {

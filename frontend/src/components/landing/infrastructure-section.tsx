@@ -3,10 +3,10 @@
 import { useEffect, useState, useRef } from "react";
 
 const surfaces = [
-  { name: "Private VPC", type: "Network", status: "Supported" },
-  { name: "GitHub Actions", type: "Runner", status: "Supported" },
-  { name: "Air-gapped / Ollama", type: "Inference", status: "Supported" },
-  { name: "OpenRouter / Anthropic", type: "Cloud Inference", status: "Supported" },
+  { name: "Docker Compose", type: "Self-hosted", status: "Supported" },
+  { name: "GitHub Actions", type: "CI trigger", status: "Supported" },
+  { name: "Ollama", type: "Local models", status: "Supported" },
+  { name: "OpenAI / Anthropic / OpenRouter", type: "Hosted models", status: "Supported" },
 ];
 
 export function InfrastructureSection() {
@@ -48,29 +48,29 @@ export function InfrastructureSection() {
               Infrastructure
             </span>
             <h2 className="text-4xl lg:text-6xl font-display tracking-tight mb-8">
-              Your data plane.
+              Your servers.
               <br />
-              Your walls.
+              Your model.
             </h2>
             <p className="text-xl text-muted-foreground leading-relaxed mb-12">
-              Leaka&apos;s control plane schedules jobs. A lightweight runner you deploy — inside your 
-              GitHub Actions, your VPC, or fully air-gapped — executes them. Your DOM trees and staging 
-              data never cross that line.
+              Run the whole platform (dashboard, API and agent workers) with Docker on your own
+              machine or cloud. Trigger runs from GitHub Actions, and use a hosted model or a local
+              one through Ollama.
             </p>
 
             {/* Stats */}
             <div className="grid grid-cols-3 gap-8">
               <div>
-                <div className="text-4xl lg:text-5xl font-display mb-2">0</div>
-                <div className="text-sm text-muted-foreground">Bytes of staging data sent to our cloud</div>
+                <div className="text-4xl lg:text-5xl font-display mb-2">AGPL</div>
+                <div className="text-sm text-muted-foreground">Open source, every line public</div>
               </div>
               <div>
                 <div className="text-4xl lg:text-5xl font-display mb-2">Self-hosted</div>
-                <div className="text-sm text-muted-foreground">Runner deployment model</div>
+                <div className="text-sm text-muted-foreground">Docker Compose on your own box</div>
               </div>
               <div>
                 <div className="text-4xl lg:text-5xl font-display mb-2">Ollama</div>
-                <div className="text-sm text-muted-foreground">Supported for offline inference</div>
+                <div className="text-sm text-muted-foreground">Supported for local models</div>
               </div>
             </div>
           </div>
@@ -87,7 +87,7 @@ export function InfrastructureSection() {
                 <span className="text-sm font-mono text-muted-foreground">Deployment Surfaces</span>
                 <span className="flex items-center gap-2 text-xs font-mono text-green-600">
                   <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                  All operational
+                  Available today
                 </span>
               </div>
 
