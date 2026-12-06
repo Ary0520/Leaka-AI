@@ -50,7 +50,7 @@ and reports back with screenshots to Slack, Jira or Linear.
 | Part | Stack | Path |
 |---|---|---|
 | Dashboard | Next.js 14, React Query, Tailwind, Supabase auth | `frontend/` |
-| API | FastAPI, SQLAlchemy | `backend/app/main.py` |
+| API | FastAPI, SQLAlchemy | `backend/app/main.py` (app setup), `backend/app/routers/` (endpoints by feature) |
 | Agent workers | Celery + Redis, [browser-use](https://github.com/browser-use/browser-use) + Playwright Chromium | `backend/app/worker.py`, `explore_worker.py` |
 | App intelligence | App graph, coverage, risk, PR mapping, memory (pgvector on Postgres) | `backend/app/intelligence/`, `graph_worker.py`, `memory.py` |
 | Integrations | Slack, Jira, Linear, GitHub, Resend email | `backend/app/integrations/` |
