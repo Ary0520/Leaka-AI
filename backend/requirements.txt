@@ -46,6 +46,12 @@ pgvector>=0.3.0
 # Auth — Supabase JWT verification via JWKS (ES256)
 python-jose[cryptography]>=3.3.0
 
+# MCP server (app/mcp_server.py imports mcp.server.fastmcp unconditionally).
+# mcp 2.x removed that module, so stay on 1.x.
+mcp>=1.0,<2
+# Used by the vault prompt-translation endpoint to run an async LLM call from a sync handler.
+nest_asyncio>=1.5.8
+
 # ---------- Enterprise Integrations (unpinned — resolve around SDK) ----------
 resend
 langchain-ollama

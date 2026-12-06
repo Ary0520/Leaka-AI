@@ -1,4 +1,5 @@
 import atexit
+import hmac
 import json
 import logging
 import os
@@ -29,7 +30,21 @@ from sqlalchemy.orm import Session
 from .celery_app import celery_app
 from .config import settings
 from .database import get_db, init_db
-from .auth import get_current_user, get_extension_user
+from .auth import (
+    get_current_user,
+    get_extension_user,
+    global_integrations_allowed,
+    is_server_admin,
+    lookup_api_key,
+)
+from .access import (
+    assert_workspace_member,
+    get_accessible_application,
+    get_accessible_environment,
+    get_accessible_suite,
+    get_accessible_test_case,
+    validate_run_references,
+)
 from .integrations import linear_client, email_client, slack_client, jira_client
 from .models import (
     Application,
@@ -284,14 +299,26 @@ app.include_router(api_keys.router)
 from .mcp_server import leaka_mcp
 app.mount("/api/mcp", leaka_mcp.sse_app())
 
+# Never fall back to "*" with credentials. Unset/empty CORS_ORIGINS means the local
+# dashboard only; an explicit "*" is honoured but without credentials.
+_cors_origins = settings.CORS_ORIGINS or ["http://localhost:3000"]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.CORS_ORIGINS or ["*"],
-    allow_credentials=True,
+    allow_origins=_cors_origins,
+    allow_credentials="*" not in _cors_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+
+
+def _redacted_db_url() -> str:
+    """DATABASE_URL with the password masked, safe to log."""
+    try:
+        from sqlalchemy.engine import make_url
+        return make_url(settings.DATABASE_URL).render_as_string(hide_password=True)
+    except Exception:
+        return "<unparseable DATABASE_URL>"
 
 
 @app.on_event("startup")
@@ -307,7 +334,7 @@ def _startup():
         "Leaka AI RevGuard API starting — RUN_MODE=%s LLM=%s DB=%s PB=%s",
         settings.RUN_MODE,
         settings.LLM_PROVIDER,
-        settings.DATABASE_URL,
+        _redacted_db_url(),
         pb,
     )
     if settings.RUN_MODE == "sync_demo":
@@ -349,6 +376,9 @@ def _read_env_file() -> dict[str, str]:
 
 def _write_env_file(updates: dict[str, str]) -> None:
     """Merge updates into the .env file, preserving comments and order."""
+    for key, val in updates.items():
+        if any(c in str(val) for c in ("\n", "\r", "\x00")):
+            raise HTTPException(400, f"Invalid value for {key}: control characters are not allowed.")
     lines: list[str] = []
     if os.path.isfile(_ENV_PATH):
         with open(_ENV_PATH) as f:
@@ -447,8 +477,12 @@ def get_integration_settings(user: dict = Depends(get_current_user), db: Session
             "anthropic_key_set": an_set,
         },
         "ci": {
-            "webhook_token": env.get("CI_WEBHOOK_TOKEN", ""),
+            # Never returned in the clear: the token is a server-wide credential.
+            "webhook_token": _mask(env.get("CI_WEBHOOK_TOKEN")),
+            "webhook_token_set": bool(env.get("CI_WEBHOOK_TOKEN")),
         },
+        # Lets the dashboard disable the global-settings controls for non-admins.
+        "is_admin": is_server_admin(user),
     }
 
 
@@ -496,7 +530,17 @@ def update_integration_settings(body: IntegrationSettingsUpdate, user: dict = De
             updates[env_key] = val
 
     updated_fields = list(updates.keys())
-    
+
+    # Global settings rewrite the server's .env and os.environ for EVERY tenant, so
+    # they are server-admin only (LEAKA_ADMIN_EMAILS). Per-user LLM (BYOK) settings
+    # below remain available to any signed-in user.
+    if updates and not is_server_admin(user):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Server-wide integration settings can only be changed by a server admin "
+            "(set LEAKA_ADMIN_EMAILS) or in the server's environment file.",
+        )
+
     if updates:
         # 1. Persist to .env so changes survive a restart
         _write_env_file(updates)
@@ -553,9 +597,7 @@ def update_integration_settings(body: IntegrationSettingsUpdate, user: dict = De
 # Health
 # ---------------------------------------------------------------------------
 # ---------------------------------------------------------------------------
-# Dashboard health overview — test cases with run history
-@app.get("/api/dashboard/health")
-
+# Dashboard KPIs
 @app.get("/api/dashboard/kpis")
 def dashboard_kpis(
     workspace_id: Optional[int] = None,
@@ -624,6 +666,8 @@ def dashboard_kpis(
     }
 
 
+# Dashboard health overview — test cases with run history
+@app.get("/api/dashboard/health")
 def dashboard_health(
     workspace_id: Optional[int] = None,
     limit: int = 14,
@@ -841,6 +885,8 @@ def seed_demo_data(db: Session = Depends(get_db), user: dict = Depends(get_curre
 # ---------------------------------------------------------------------------
 @app.post("/api/test-cases", response_model=TestCaseOut)
 def create_test_case(body: TestCaseCreate, db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
+    # Foreign ids from the client must belong to the caller (404 otherwise).
+    validate_run_references(db, user, workspace_id=body.workspace_id, suite_id=body.suite_id)
     data = body.model_dump()
     # assertions is a list of Assertion models → serialize to JSON string column
     assertions = data.pop("assertions", None)
@@ -934,6 +980,8 @@ def update_test_case(
     user: dict = Depends(get_current_user),
 ):
     tc = _get_owned_test_case(db, id, user)
+    if body.suite_id is not None:
+        validate_run_references(db, user, suite_id=body.suite_id)
     for field, value in body.model_dump(exclude_unset=True).items():
         if field == "assertions":
             # Serialize list → JSON string; empty list / None clears it
@@ -958,6 +1006,7 @@ def delete_test_case(id: int, db: Session = Depends(get_db), user: dict = Depend
 # ---------------------------------------------------------------------------
 @app.post("/api/test-suites", response_model=TestSuiteOut)
 def create_suite(body: TestSuiteCreate, db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
+    assert_workspace_member(db, body.workspace_id, user)
     s = TestSuite(**body.model_dump(), owner_id=user["sub"])
     db.add(s)
     db.commit()
@@ -1087,6 +1136,18 @@ def enqueue_test(body: TestRunRequest, db: Session = Depends(get_db), user: dict
     environment_id = body.environment_id
     fixture_id = body.fixture_id
 
+    # Every foreign id the client names must belong to the caller. The worker loads
+    # these by id alone, so this is the gate that stops cross-tenant use.
+    validate_run_references(
+        db,
+        user,
+        workspace_id=body.workspace_id,
+        environment_id=environment_id,
+        fixture_id=fixture_id,
+        test_case_id=test_case_id,
+    )
+    tc = None
+
     # Resolve assertions: explicit request assertions take precedence, else
     # inherit from the test case. Serialized to a JSON string for storage.
     assertions_json: Optional[str] = None
@@ -1094,10 +1155,7 @@ def enqueue_test(body: TestRunRequest, db: Session = Depends(get_db), user: dict
         assertions_json = json.dumps([a.model_dump() for a in body.assertions])
 
     if test_case_id:
-        try:
-            tc = _get_owned_test_case(db, test_case_id, user)
-        except HTTPException:
-            tc = None
+        tc = _get_owned_test_case(db, test_case_id, user)
         if tc:
             prompt = prompt or tc.prompt
             target_url = target_url or tc.target_url
@@ -1108,6 +1166,8 @@ def enqueue_test(body: TestRunRequest, db: Session = Depends(get_db), user: dict
                 assertions_json = tc.assertions  # already a JSON string
             if not body.name:
                 run_name = tc.name
+            # Ids inherited from the test case get the same ownership check.
+            validate_run_references(db, user, environment_id=environment_id, fixture_id=fixture_id)
 
     run = TestRun(
         job_id=job_id,
@@ -1151,44 +1211,12 @@ def enqueue_test(body: TestRunRequest, db: Session = Depends(get_db), user: dict
 # Ownership helper — enforce tenant isolation on TestRun lookups
 # ---------------------------------------------------------------------------
 def _get_owned_test_case(db: Session, tc_id: int, user: dict) -> "TestCase":
-    tc = db.query(TestCase).filter(TestCase.id == tc_id).first()
-    if not tc:
-        raise HTTPException(404, "Test case not found")
-        
-    user_id = user.get("sub")
-    if tc.owner_id == user_id:
-        return tc
-        
-    if tc.workspace_id:
-        from .models import WorkspaceMember
-        member = db.query(WorkspaceMember).filter(
-            WorkspaceMember.workspace_id == tc.workspace_id,
-            WorkspaceMember.user_id == user_id
-        ).first()
-        if member:
-            return tc
-            
-    raise HTTPException(404, "Test case not found")
+    return get_accessible_test_case(db, tc_id, user)
+
 
 def _get_owned_suite(db: Session, suite_id: int, user: dict) -> "TestSuite":
-    s = db.query(TestSuite).filter(TestSuite.id == suite_id).first()
-    if not s:
-        raise HTTPException(404, "Suite not found")
-        
-    user_id = user.get("sub")
-    if s.owner_id == user_id:
-        return s
-        
-    if s.workspace_id:
-        from .models import WorkspaceMember
-        member = db.query(WorkspaceMember).filter(
-            WorkspaceMember.workspace_id == s.workspace_id,
-            WorkspaceMember.user_id == user_id
-        ).first()
-        if member:
-            return s
-            
-    raise HTTPException(404, "Suite not found")
+    return get_accessible_suite(db, suite_id, user)
+
 
 def _get_owned_run(
     db: Session,
@@ -1413,7 +1441,9 @@ def get_screenshot(
     run = db.query(TestRun).filter(TestRun.id == shot.test_run_id).first()
     if not run:
         raise HTTPException(404, "Screenshot not found")
-    if run.owner_id and run.owner_id != user.get("sub"):
+    try:
+        _get_owned_run(db, run.job_id, user)
+    except HTTPException:
         raise HTTPException(404, "Screenshot not found")
 
     # file_path is stored relative to the parent of SCREENSHOT_ROOT, or absolute
@@ -1437,6 +1467,27 @@ def get_screenshot(
 # ---------------------------------------------------------------------------
 # CI Webhook (GitHub Actions etc.)
 # ---------------------------------------------------------------------------
+def _may_use_global_integrations(user: dict) -> bool:
+    """Server-wide (env) Slack / Linear / email belong to the operator, not every tenant."""
+    return is_server_admin(user) or global_integrations_allowed(user.get("sub"))
+
+
+def _require_global_integrations(user: dict, what: str) -> None:
+    if not _may_use_global_integrations(user):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            f"{what} is configured server-wide and is not available to this account.",
+        )
+
+
+_CI_TOKEN_PLACEHOLDER = "revguard-ci-token-change-me"  # shipped default; never accepted
+
+
+def _can_access_case(db: Session, tc: TestCase, user: dict) -> bool:
+    from .access import can_access
+    return can_access(db, tc, user)
+
+
 @app.post("/api/webhooks/ci", response_model=CIWebhookResponse)
 def ci_webhook(
     body: CIWebhookRequest,
@@ -1444,32 +1495,44 @@ def ci_webhook(
     authorization: Optional[str] = Header(default=None),
     db: Session = Depends(get_db),
 ):
-    # Two accepted auth modes:
-    #   1. External CI systems (GitHub Actions) send X-CI-Token = CI_WEBHOOK_TOKEN.
-    #   2. The dashboard "trigger now" button sends the logged-in user's Supabase
-    #      JWT as a Bearer token. We verify it and scope created runs to that user.
-    # This means the CI secret NEVER needs to ship to the browser.
-    caller_owner_id: Optional[str] = None
+    # Three accepted auth modes:
+    #   1. The server-wide CI token (X-CI-Token or Bearer = CI_WEBHOOK_TOKEN). It is an
+    #      operator credential, so it may run any test case on this server. The
+    #      shipped placeholder value is refused so a default install is never open.
+    #   2. A per-user API key (X-CI-Token or Bearer) or a Supabase user JWT (the
+    #      dashboard "trigger now" button). Runs are scoped to that user: every
+    #      suite / test case must be theirs or in one of their workspaces.
+    # The CI secret NEVER needs to ship to the browser.
+    caller: Optional[dict] = None  # None => server-wide CI token (operator)
     authorized = False
 
     bearer_token: Optional[str] = None
     if authorization and authorization.lower().startswith("bearer "):
         bearer_token = authorization.split(" ", 1)[1].strip()
 
-    # Mode 1: CI token (header or bearer) matches the configured secret
-    if x_ci_token and x_ci_token == settings.CI_WEBHOOK_TOKEN:
+    ci_secret = settings.CI_WEBHOOK_TOKEN
+    ci_secret_usable = bool(ci_secret) and ci_secret != _CI_TOKEN_PLACEHOLDER
+
+    def _is_ci_secret(candidate: Optional[str]) -> bool:
+        return bool(candidate) and ci_secret_usable and hmac.compare_digest(candidate, ci_secret)
+
+    if _is_ci_secret(x_ci_token) or _is_ci_secret(bearer_token):
         authorized = True
-    elif bearer_token and bearer_token == settings.CI_WEBHOOK_TOKEN:
-        authorized = True
-    # Mode 2: valid Supabase user JWT (dashboard-triggered)
-    elif bearer_token:
-        try:
-            from .auth import verify_token
-            claims = verify_token(bearer_token)
-            caller_owner_id = claims.get("sub")
-            authorized = bool(caller_owner_id)
-        except Exception:
-            authorized = False
+    else:
+        for candidate in (bearer_token, x_ci_token):
+            if not candidate or authorized:
+                continue
+            try:
+                from .auth import verify_token
+                claims = verify_token(candidate)
+                if claims.get("sub"):
+                    caller, authorized = claims, True
+                    continue
+            except Exception:
+                pass
+            api_key = lookup_api_key(db, candidate)
+            if api_key:
+                caller, authorized = {"sub": api_key.owner_id}, True
 
     if not authorized:
         raise HTTPException(
@@ -1477,23 +1540,29 @@ def ci_webhook(
             "Invalid CI webhook token or user session.",
         )
 
-    # Gather test case IDs
-    ids = list(body.test_case_ids or [])
+    # Gather test cases. For a user caller every id is checked for ownership /
+    # workspace membership BEFORE anything is queued (all-or-nothing, 404 on foreign).
+    test_cases: dict[int, TestCase] = {}
     if body.suite_id:
-        suite_cases = (
-            db.query(TestCase).filter(TestCase.suite_id == body.suite_id).all()
-        )
-        ids.extend(tc.id for tc in suite_cases)
+        if caller is not None:
+            get_accessible_suite(db, body.suite_id, caller)
+        for tc in db.query(TestCase).filter(TestCase.suite_id == body.suite_id).all():
+            if caller is None or _can_access_case(db, tc, caller):
+                test_cases[tc.id] = tc
+    for tc_id in set(body.test_case_ids or []):
+        if caller is not None:
+            test_cases[tc_id] = get_accessible_test_case(db, tc_id, caller)
+        else:
+            tc = db.query(TestCase).filter(TestCase.id == tc_id).first()
+            if tc:
+                test_cases[tc.id] = tc
 
-    ids = list(set(ids))
-    if not ids:
+    if not test_cases:
         raise HTTPException(400, "No test cases to run (suite_id empty or no test_case_ids)")
+    caller_owner_id: Optional[str] = caller.get("sub") if caller else None
 
     job_ids: list[str] = []
-    for tc_id in ids:
-        tc = db.query(TestCase).filter(TestCase.id == tc_id).first()
-        if not tc:
-            continue
+    for tc in test_cases.values():
         job_id = uuid.uuid4().hex
         run = TestRun(
             job_id=job_id,
@@ -1561,6 +1630,7 @@ def ci_webhook(
 @app.post("/api/integrations/linear/issue", response_model=LinearTicketResponse)
 def create_linear_ticket(body: CreateLinearTicketRequest, db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
     run = _get_owned_run(db, body.job_id, user)
+    _require_global_integrations(user, "Linear")
 
     screenshots = (
         db.query(TestScreenshot)
@@ -1841,6 +1911,7 @@ def email_failure_alert(
     user: dict = Depends(get_current_user),
 ):
     run = _get_owned_run(db, job_id, user)
+    _require_global_integrations(user, "Email alerts")
 
     shots = (
         db.query(TestScreenshot)
@@ -1897,7 +1968,9 @@ def slack_failure_alert(
     run = _get_owned_run(db, job_id, user)
 
     cfg = db.query(UserSettings).filter(UserSettings.owner_id == user["sub"]).first()
-    webhook = (cfg.slack_webhook_url if cfg else None) or settings.SLACK_WEBHOOK_URL
+    webhook = (cfg.slack_webhook_url if cfg else None) or (
+        settings.SLACK_WEBHOOK_URL if _may_use_global_integrations(user) else None
+    )
     if not webhook:
         raise HTTPException(400, "No Slack webhook URL configured.")
 
@@ -2030,7 +2103,9 @@ def test_slack_ping(
     """Send a test ping to verify the webhook URL or Bot Token is working."""
     owner = user["sub"]
     cfg = db.query(UserSettings).filter(UserSettings.owner_id == owner).first()
-    webhook = (cfg and cfg.slack_webhook_url) or settings.SLACK_WEBHOOK_URL
+    webhook = (cfg and cfg.slack_webhook_url) or (
+        settings.SLACK_WEBHOOK_URL if _may_use_global_integrations(user) else None
+    )
     bot_token = getattr(cfg, "slack_bot_token", None) if cfg else None
     channel_id = getattr(cfg, "slack_channel_id", None) if cfg else None
     
@@ -2058,14 +2133,20 @@ import base64
 import json
 from urllib.parse import urlencode
 
-_OAUTH_STATE_SECRET = os.getenv("SECRET_KEY") or os.getenv("CI_WEBHOOK_TOKEN") or "leaka-oauth-state-secret-2026"
+def _oauth_state_secret() -> bytes:
+    """
+    HMAC key for the OAuth `state` parameter: LEAKA_OAUTH_STATE_SECRET, else derived
+    from SECRET_STORE_KEY. Raises RuntimeError if neither is set (no constant fallback).
+    """
+    from .secrets_store import derive_signing_secret
+    return derive_signing_secret("slack-oauth-state", "LEAKA_OAUTH_STATE_SECRET")
 
 
 def _generate_slack_oauth_state(owner_id: str) -> str:
     payload = {"sub": owner_id, "ts": int(time.time())}
     dumped = json.dumps(payload, separators=(",", ":"))
     b64_payload = base64.urlsafe_b64encode(dumped.encode()).decode()
-    sig = hmac.new(_OAUTH_STATE_SECRET.encode(), b64_payload.encode(), hashlib.sha256).hexdigest()[:32]
+    sig = hmac.new(_oauth_state_secret(), b64_payload.encode(), hashlib.sha256).hexdigest()[:32]
     return f"{b64_payload}.{sig}"
 
 
@@ -2075,7 +2156,7 @@ def _verify_slack_oauth_state(state: str) -> Optional[str]:
         if len(parts) != 2:
             return None
         b64_payload, sig = parts
-        expected_sig = hmac.new(_OAUTH_STATE_SECRET.encode(), b64_payload.encode(), hashlib.sha256).hexdigest()[:32]
+        expected_sig = hmac.new(_oauth_state_secret(), b64_payload.encode(), hashlib.sha256).hexdigest()[:32]
         if not hmac.compare_digest(sig, expected_sig):
             return None
         payload = json.loads(base64.urlsafe_b64decode(b64_payload.encode()).decode())
@@ -2103,7 +2184,13 @@ def slack_oauth_authorize(
         )
 
     owner_id = user["sub"]
-    state = _generate_slack_oauth_state(owner_id)
+    try:
+        state = _generate_slack_oauth_state(owner_id)
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Slack OAuth is unavailable: {exc}",
+        )
     dashboard_base = settings.DASHBOARD_BASE_URL or "http://localhost:3000"
     redirect_uri = settings.SLACK_REDIRECT_URI or f"{dashboard_base}/api/integrations/slack/callback"
     scopes = "chat:write,files:write,incoming-webhook"
@@ -2233,31 +2320,7 @@ def complete_onboarding(
 # ---------------------------------------------------------------------------
 def _get_owned_application(db: Session, app_id: int, user: dict) -> "Application":
     """Fetch an Application enforcing ownership or workspace membership (404 on mismatch)."""
-    app_row = db.query(Application).filter(Application.id == app_id).first()
-    if not app_row:
-        raise HTTPException(404, "Application not found")
-        
-    user_id = user.get("sub")
-    
-    # 1. Legacy fallback: public app (no owner, no workspace)
-    if not app_row.owner_id and not app_row.workspace_id:
-        return app_row
-        
-    # 2. Legacy check: matches direct owner
-    if app_row.owner_id == user_id:
-        return app_row
-        
-    # 3. Enterprise RBAC check: user is in the assigned workspace
-    if app_row.workspace_id:
-        from .models import WorkspaceMember
-        member = db.query(WorkspaceMember).filter(
-            WorkspaceMember.workspace_id == app_row.workspace_id,
-            WorkspaceMember.user_id == user_id
-        ).first()
-        if member:
-            return app_row
-
-    raise HTTPException(404, "Application not found")
+    return get_accessible_application(db, app_id, user)
 
 
 @app.post("/api/applications", response_model=ApplicationOut)
@@ -2266,6 +2329,7 @@ def create_application(
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
+    assert_workspace_member(db, body.workspace_id, user)
     app_row = Application(
         owner_id=user["sub"],
         workspace_id=body.workspace_id,
@@ -2360,7 +2424,7 @@ def create_environment(app_id: int, body: EnvironmentCreate, db: Session = Depen
     db.refresh(env)
     return env
 
-@app.put("/api/applications/{app_id}/environments/{env_id}")
+@app.put("/api/applications/{app_id}/environments/{env_id}", response_model=EnvironmentOut)
 def update_environment(app_id: int, env_id: int, body: EnvironmentUpdate, db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
     _get_owned_application(db, app_id, user)
     env = db.query(Environment).filter(Environment.id == env_id, Environment.application_id == app_id).first()
@@ -3734,13 +3798,6 @@ def toggle_quarantine(id: int, db: Session = Depends(get_db), user: dict = Depen
     db.commit()
     return {"success": True, "is_quarantined": tc.is_quarantined}
 
-@app.delete("/api/test-cases/{id}")
-def delete_test_case(id: int, db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
-    tc = _get_owned_test_case(db, id, user)
-    db.delete(tc)
-    db.commit()
-    return {"success": True}
-
 @app.get("/api/run-groups")
 def list_run_groups(workspace_id: Optional[int] = None, db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
     if workspace_id:
@@ -3927,7 +3984,8 @@ def store_vault_cookies(body: VaultCookiesRequest, db: Session = Depends(get_db)
     owner_id = user["sub"]
     env = None
     if body.environment_id:
-        env = db.query(Environment).filter(Environment.id == body.environment_id).first()
+        # 404 unless the caller owns the environment's application (or shares its workspace).
+        env = get_accessible_environment(db, body.environment_id, user)
         
     if not env and body.domain:
         # Auto-match environment by domain
@@ -3963,10 +4021,13 @@ def store_vault_cookies(body: VaultCookiesRequest, db: Session = Depends(get_db)
 
 @app.post("/api/vault/prompts")
 def store_vault_prompts(body: VaultPromptsRequest, db: Session = Depends(get_db), user: dict = Depends(get_extension_user)):
-    from .models import Environment, TestCase, Application
+    from .models import Environment, TestCase, Application, WorkspaceMember
     
     if not body.prompts:
         return {"status": "ok", "message": "No prompts recorded"}
+
+    if body.environment_id:
+        get_accessible_environment(db, body.environment_id, user)  # 404 if foreign
         
     # Check if the prompts are raw JSON traces from the new extension
     import json
@@ -4055,11 +4116,12 @@ Example output:
                     body.environment_id = latest_env.id
 
     if body.environment_id:
-        env = db.query(Environment).filter(Environment.id == body.environment_id).first()
-        if env:
-            app = db.query(Application).filter(Application.id == env.application_id).first()
-            if app:
-                workspace_id = app.workspace_id
+        # Client-supplied id: must belong to the caller (404 otherwise), else the new
+        # test case would be filed into another tenant's workspace.
+        env = get_accessible_environment(db, body.environment_id, user)
+        app = db.query(Application).filter(Application.id == env.application_id).first()
+        if app:
+            workspace_id = app.workspace_id
                 
     # Generate a heuristic enterprise test name
     test_name = body.name

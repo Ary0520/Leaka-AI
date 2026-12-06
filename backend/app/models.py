@@ -6,6 +6,7 @@ from sqlalchemy.orm import relationship
 import enum
 
 from .database import Base
+from .secrets_store import EncryptedText
 
 # ===========================================================================
 # INSTITUTIONAL IDENTITY & WORKSPACES
@@ -207,8 +208,8 @@ class UserSettings(Base):
     owner_id = Column(String(64), nullable=False, unique=True, index=True)
 
     # Slack
-    slack_webhook_url = Column(String(2048), nullable=True)
-    slack_bot_token = Column(String(256), nullable=True)
+    slack_webhook_url = Column(EncryptedText, nullable=True)  # encrypted at rest
+    slack_bot_token = Column(EncryptedText, nullable=True)  # encrypted at rest
     slack_channel_id = Column(String(32), nullable=True)
     slack_channel_name = Column(String(128), nullable=True)
     slack_team_name = Column(String(128), nullable=True)
@@ -219,7 +220,7 @@ class UserSettings(Base):
     # Jira
     jira_domain = Column(String(512), nullable=True)
     jira_email = Column(String(256), nullable=True)
-    jira_api_token = Column(Text, nullable=True)
+    jira_api_token = Column(EncryptedText, nullable=True)  # encrypted at rest
     jira_project_key = Column(String(32), nullable=True)
     jira_issue_type = Column(String(64), nullable=True, default="Bug")
     jira_auto_file_on_failure = Column(Boolean, default=False, nullable=False)
@@ -229,7 +230,7 @@ class UserSettings(Base):
 
     # LLM Settings (Bring Your Own Key)
     llm_provider = Column(String(32), nullable=True)
-    llm_api_key = Column(Text, nullable=True)
+    llm_api_key = Column(EncryptedText, nullable=True)  # encrypted at rest
     llm_model = Column(String(128), nullable=True)
 
     created_at = Column(DateTime, default=datetime.utcnow)
@@ -323,10 +324,10 @@ class Environment(Base):
     # --- Enterprise State & Authentication Architecture ---
     auth_strategy = Column(String(32), nullable=False, default="none")  # none | api_injection | state_cache | ephemeral_users
     auth_api_url = Column(String(2048), nullable=True)  # The API endpoint to provision the session or ephemeral user
-    auth_api_headers = Column(Text, nullable=True)      # JSON payload for the auth API headers (e.g. apikey)
-    auth_payload = Column(Text, nullable=True)          # JSON payload for the auth API
+    auth_api_headers = Column(EncryptedText, nullable=True)  # encrypted at rest;     # JSON payload for the auth API headers (e.g. apikey)
+    auth_payload = Column(EncryptedText, nullable=True)  # encrypted at rest;         # JSON payload for the auth API
     auth_token_path = Column(String(128), nullable=True) # JSON key containing the token in the API response (e.g., "access_token")
-    auth_state_template = Column(Text, nullable=True)    # The Playwright storageState JSON. For api_injection, supports {{token}} replacement. For state_cache, contains the raw Golden State.
+    auth_state_template = Column(EncryptedText, nullable=True)  # encrypted at rest;   # The Playwright storageState JSON. For api_injection, supports {{token}} replacement. For state_cache, contains the raw Golden State.
 
     # --- Execution Architecture ---
     execution_location = Column(String(32), nullable=False, default="cloud") # cloud | self_hosted

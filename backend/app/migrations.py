@@ -441,6 +441,59 @@ def _m16_api_key_scopes() -> None:
     _safe_add_column("api_keys", "expires_at", "TIMESTAMP")
     logger.info("M16 applied: api_keys.scope and expires_at ready.")
 
+
+# Columns holding credentials that are encrypted at rest (models.EncryptedText).
+_ENCRYPTED_COLUMNS = [
+    ("user_settings", "slack_webhook_url"),
+    ("user_settings", "slack_bot_token"),
+    ("user_settings", "jira_api_token"),
+    ("user_settings", "llm_api_key"),
+    ("environments", "auth_api_headers"),
+    ("environments", "auth_payload"),
+    ("environments", "auth_state_template"),
+]
+
+
+def _m20_encrypt_secrets_at_rest() -> None:
+    """
+    Encrypt credentials at rest.
+
+    1. Widen the two VARCHAR secret columns to TEXT on Postgres (ciphertext is longer
+       than the plaintext; SQLite does not enforce VARCHAR length).
+    2. Re-encrypt every legacy plaintext row in place. Idempotent: rows already
+       carrying the `enc:v1:` prefix are skipped, so it is safe on every boot. The
+       ORM type already reads legacy plaintext transparently, so this only closes
+       the at-rest gap.
+    """
+    from .secrets_store import encrypt_value, is_ref
+
+    if _is_postgres():
+        for table, col in (("user_settings", "slack_webhook_url"), ("user_settings", "slack_bot_token")):
+            try:
+                with engine.begin() as conn:
+                    conn.execute(text(f"ALTER TABLE {table} ALTER COLUMN {col} TYPE TEXT"))
+            except Exception as exc:  # noqa: BLE001
+                logger.error("M20 could not widen %s.%s: %s", table, col, exc)
+
+    migrated = 0
+    for table, col in _ENCRYPTED_COLUMNS:
+        try:
+            with engine.begin() as conn:
+                rows = conn.execute(
+                    text(f"SELECT id, {col} FROM {table} WHERE {col} IS NOT NULL AND {col} <> ''")
+                ).fetchall()
+                for row_id, value in rows:
+                    if is_ref(value):
+                        continue
+                    conn.execute(
+                        text(f"UPDATE {table} SET {col} = :v WHERE id = :id"),
+                        {"v": encrypt_value(value), "id": row_id},
+                    )
+                    migrated += 1
+        except Exception as exc:  # noqa: BLE001 - table may not exist yet on a fresh DB
+            logger.warning("M20 skipped %s.%s: %s", table, col, exc)
+    logger.info("M20 applied: %d plaintext secret value(s) encrypted at rest.", migrated)
+
 # ---------------------------------------------------------------------------
 # Public runner
 # ---------------------------------------------------------------------------
@@ -464,6 +517,7 @@ _MIGRATIONS = [
     ("M17_slack_bot_token", _m17_slack_bot_token),
     ("M18_slack_oauth_metadata", _m18_slack_oauth_metadata),
     ("M19_jira_settings_and_issues", _m19_jira_settings_and_issues),
+    ("M20_encrypt_secrets_at_rest", _m20_encrypt_secrets_at_rest),
     ("B1_backfill_graph", _b1_backfill_graph),
 ]
 

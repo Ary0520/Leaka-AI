@@ -26,10 +26,12 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import logging
 import os
 
 from cryptography.fernet import Fernet, InvalidToken
+from sqlalchemy.types import Text, TypeDecorator
 
 logger = logging.getLogger("revguard.secrets")
 
@@ -71,9 +73,17 @@ def _get_fernet() -> Fernet:
                 "print(Fernet.generate_key().decode())\""
             ) from exc
     else:
-        logger.warning(
-            "SECRET_STORE_KEY is not set — using a machine-derived dev key. "
-            "Set SECRET_STORE_KEY in production so secrets are portable and secure."
+        if os.getenv("LEAKA_REQUIRE_SECRET_KEY", "").strip().lower() in ("1", "true", "yes"):
+            raise RuntimeError(
+                "SECRET_STORE_KEY is not set and LEAKA_REQUIRE_SECRET_KEY is enabled. "
+                "Refusing to use the insecure dev key."
+            )
+        logger.critical(
+            "SECURITY WARNING: SECRET_STORE_KEY is not set. Falling back to a DEV-ONLY key derived "
+            "from DATABASE_URL, which anyone who can read your config can reproduce. Secrets "
+            "encrypted this way are NOT safe. Set SECRET_STORE_KEY (python -c \"from "
+            "cryptography.fernet import Fernet; print(Fernet.generate_key().decode())\") "
+            "before storing real credentials, or set LEAKA_REQUIRE_SECRET_KEY=true to refuse to start without it."
         )
         fernet = Fernet(_derive_dev_key())
 
@@ -120,3 +130,59 @@ def is_ref(value: str | None) -> bool:
 def mask() -> str:
     """A constant mask string for API responses that must indicate 'a secret is set'."""
     return _MASK
+
+
+# ---------------------------------------------------------------------------
+# Transparent column encryption (LLM keys, Jira / Slack tokens, env credentials)
+# ---------------------------------------------------------------------------
+def encrypt_value(plaintext: str | None) -> str | None:
+    """Encrypt for storage. None stays None; an already-encrypted ref is not re-encrypted."""
+    if plaintext is None:
+        return None
+    if is_ref(plaintext):
+        return plaintext
+    return store_secret(plaintext)
+
+
+def decrypt_value(stored: str | None) -> str | None:
+    """
+    Decrypt a stored value. Legacy rows written before encryption existed are
+    plaintext (no `enc:v1:` prefix) and are returned unchanged, so the upgrade is
+    transparent; `migrations._m20_encrypt_secrets_at_rest` re-encrypts them in place.
+    An undecryptable ref (wrong / rotated key) resolves to None rather than leaking.
+    """
+    if stored is None:
+        return None
+    if not is_ref(stored):
+        return stored
+    return resolve_secret_ref(stored)
+
+
+class EncryptedText(TypeDecorator):
+    """SQLAlchemy column type: Fernet-encrypted at rest, plaintext in Python."""
+
+    impl = Text
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):  # noqa: ANN001
+        return encrypt_value(value)
+
+    def process_result_value(self, value, dialect):  # noqa: ANN001
+        return decrypt_value(value)
+
+
+def derive_signing_secret(purpose: str, dedicated_env: str | None = None) -> bytes:
+    """
+    A purpose-bound HMAC secret for signing short-lived tokens (e.g. OAuth state).
+    Uses the dedicated env var if set, otherwise derives from SECRET_STORE_KEY.
+    Raises RuntimeError if neither is configured: there is deliberately no constant
+    fallback, so a default value can never be used to forge tokens.
+    """
+    base = (os.getenv(dedicated_env) if dedicated_env else None) or os.getenv("SECRET_STORE_KEY")
+    if not base:
+        raise RuntimeError(
+            f"No signing secret configured for {purpose}. Set "
+            + (f"{dedicated_env} or " if dedicated_env else "")
+            + "SECRET_STORE_KEY."
+        )
+    return hmac.new(base.encode("utf-8"), f"leaka::{purpose}".encode("utf-8"), hashlib.sha256).digest()
