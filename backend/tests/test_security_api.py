@@ -17,6 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.main as main
+from app.routers import settings as settings_router, slack as slack_router
 from app.main import app
 from app.auth import get_current_user, get_extension_user
 from app.database import SessionLocal, engine, Base
@@ -57,7 +58,11 @@ def _auth():
 @pytest.fixture(autouse=True)
 def _no_dispatch(monkeypatch):
     """Never start a real worker / Celery task from these tests."""
-    monkeypatch.setattr(main, "_dispatch_run_task", lambda *a, **k: "task-" + uuid.uuid4().hex)
+    from app import dispatch
+    from app.routers import ci_webhook, repos, runs, suites
+    # Each router binds _dispatch_run_task at import, so patch every module that uses it.
+    for mod in (dispatch, ci_webhook, repos, runs, suites):
+        monkeypatch.setattr(mod, "_dispatch_run_task", lambda *a, **k: "task-" + uuid.uuid4().hex)
 
 
 def _as(sub: str, email: str | None = None):
@@ -107,7 +112,7 @@ def _seed_world():
 def env_file(monkeypatch, tmp_path):
     path = tmp_path / ".env"
     path.write_text("CI_WEBHOOK_TOKEN=supersecret-ci-token-value\nSLACK_WEBHOOK_URL=https://hooks.slack.com/services/T/B/zzz\n")
-    monkeypatch.setattr(main, "_ENV_PATH", str(path))
+    monkeypatch.setattr(settings_router, "_ENV_PATH", str(path))
     for key in ("SLACK_WEBHOOK_URL", "LINEAR_API_KEY", "CI_WEBHOOK_TOKEN"):
         monkeypatch.setenv(key, "orig")
     return path
@@ -300,7 +305,15 @@ def test_dashboard_health_is_routed():
 
 
 def test_delete_test_case_registered_once():
-    hits = [r for r in app.routes if getattr(r, "path", None) == "/api/test-cases/{id}" and "DELETE" in r.methods]
+    def _flat(routes):
+        # Newer FastAPI keeps included routers as lazy nodes; older versions flatten them.
+        for r in routes:
+            if hasattr(r, "effective_candidates"):
+                yield from _flat(r.effective_candidates())
+            else:
+                yield r
+
+    hits = [r for r in _flat(app.routes) if getattr(r, "path", None) == "/api/test-cases/{id}" and "DELETE" in r.methods]
     assert len(hits) == 1
     _as(_uid("u"))
     cid = client.post("/api/test-cases", json={"name": "n", "prompt": "p"}).json()["id"]
@@ -435,20 +448,20 @@ def test_oauth_state_requires_real_secret_and_rejects_old_constant(monkeypatch):
     monkeypatch.delenv("SECRET_STORE_KEY", raising=False)
     monkeypatch.delenv("LEAKA_OAUTH_STATE_SECRET", raising=False)
     with pytest.raises(RuntimeError):
-        main._generate_slack_oauth_state("victim")
+        slack_router._generate_slack_oauth_state("victim")
     # no secret -> nothing can verify, including a state forged with the old hardcoded secret
     payload = base64.urlsafe_b64encode(json.dumps({"sub": "victim", "ts": int(time.time())}, separators=(",", ":")).encode()).decode()
     sig = hmac.new(b"leaka-oauth-state-secret-2026", payload.encode(), "sha256").hexdigest()[:32]
-    assert main._verify_slack_oauth_state(f"{payload}.{sig}") is None
+    assert slack_router._verify_slack_oauth_state(f"{payload}.{sig}") is None
 
     monkeypatch.setenv("SLACK_CLIENT_ID", "cid")
     _as(_uid("u"))
     assert client.get("/api/integrations/slack/authorize").status_code == 503
 
     monkeypatch.setenv("LEAKA_OAUTH_STATE_SECRET", "a-dedicated-oauth-secret")
-    state = main._generate_slack_oauth_state("owner-1")
-    assert main._verify_slack_oauth_state(state) == "owner-1"
-    assert main._verify_slack_oauth_state(f"{payload}.{sig}") is None
+    state = slack_router._generate_slack_oauth_state("owner-1")
+    assert slack_router._verify_slack_oauth_state(state) == "owner-1"
+    assert slack_router._verify_slack_oauth_state(f"{payload}.{sig}") is None
     assert client.get("/api/integrations/slack/authorize").status_code == 200
 
 

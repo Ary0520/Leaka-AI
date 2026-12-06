@@ -159,7 +159,7 @@ def test_supabase_mode_still_requires_credentials(monkeypatch):
 
 def test_ci_webhook_local_mode_no_creds_ok_wrong_token_refused(local_mode, monkeypatch):
     monkeypatch.setenv("CI_WEBHOOK_TOKEN", "a-real-long-random-ci-token")
-    monkeypatch.setattr("app.main._dispatch_run_task", lambda *a, **k: "task-x")
+    monkeypatch.setattr("app.routers.ci_webhook._dispatch_run_task", lambda *a, **k: "task-x")
     bad = client.post("/api/webhooks/ci", json={"test_case_ids": [1]}, headers={"X-CI-Token": "nope"})
     assert bad.status_code == 401
     ok = client.post("/api/webhooks/ci", json={"test_case_ids": [999999]})

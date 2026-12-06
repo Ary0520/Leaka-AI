@@ -281,7 +281,7 @@ def test_C_pr_chain_end_to_end(monkeypatch):
         assert tc_id in rec["recommended_test_ids"]
 
         # CI dispatch fires for the recommended test (mock the actual run dispatch).
-        import app.main as MAIN
+        import app.routers.repos as MAIN
         monkeypatch.setattr(MAIN, "_dispatch_run_task", lambda **kw: "task-mock")
         run = client.post(f"/api/applications/{app_id}/diffs/{diff_id}/run").json()
         assert len(run["job_ids"]) >= 1

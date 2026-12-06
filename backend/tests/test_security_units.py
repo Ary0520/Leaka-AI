@@ -484,7 +484,7 @@ def test_mcp_create_test_case_checks_suite_ownership():
 
 def test_mcp_trigger_rejects_foreign_environment(monkeypatch):
     from app import mcp_server
-    import app.main as main
+    import app.dispatch as main  # mcp_server resolves _dispatch_run_task from app.dispatch
     monkeypatch.setattr(main, "_dispatch_run_task", lambda *a, **k: "t-" + uuid.uuid4().hex)
     a, b = _uid("ta"), _uid("tb")
     _, env_a, _ = _seed_run_env(a)
