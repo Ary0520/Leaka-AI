@@ -51,3 +51,9 @@ _smoke_p2.py
 InspirationLandingPage/
 
 InspirationLandingPage/
+
+# TypeScript incremental build cache
+*.tsbuildinfo
+
+# Local agent tool config
+.agents/
