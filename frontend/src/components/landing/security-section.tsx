@@ -1,32 +1,32 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { Shield, Lock, Eye, FileCheck } from "lucide-react";
+import { Server, Code2, KeyRound, ShieldCheck } from "lucide-react";
 
 const securityFeatures = [
   {
-    icon: Shield,
-    title: "SOC 2 Type II",
-    description: "Independently audited security controls with continuous monitoring.",
+    icon: Server,
+    title: "Self-hosted",
+    description: "Run Leaka on your own machine or cloud with Docker. Your test credentials and screenshots stay on infrastructure you control.",
   },
   {
-    icon: Lock,
-    title: "End-to-end encryption",
-    description: "AES-256 encryption for data at rest and TLS 1.3 in transit.",
+    icon: Code2,
+    title: "Open source",
+    description: "Every line is public under AGPL-3.0. Read exactly what the agent does with your app before you point it at staging.",
   },
   {
-    icon: Eye,
-    title: "Zero-trust architecture",
-    description: "Every request is authenticated and authorized. No exceptions.",
+    icon: KeyRound,
+    title: "Bring your own model key",
+    description: "Use your own OpenAI, Anthropic, OpenRouter or local Ollama model. Prompts go to the provider you choose.",
   },
   {
-    icon: FileCheck,
-    title: "GDPR & HIPAA",
-    description: "Full compliance with data protection and healthcare regulations.",
+    icon: ShieldCheck,
+    title: "Use a test account",
+    description: "Point Leaka at staging with a dedicated test user, never a real customer or admin login.",
   },
 ];
 
-const certifications = ["SOC 2", "ISO 27001", "HIPAA", "GDPR", "CCPA"];
+const certifications = ["Open source", "AGPL-3.0", "Self-hosted", "BYO model key"];
 
 export function SecuritySection() {
   const [isVisible, setIsVisible] = useState(false);
@@ -59,13 +59,12 @@ export function SecuritySection() {
               Security
             </span>
             <h2 className="text-4xl lg:text-6xl font-display tracking-tight mb-8">
-              Trust is
+              Your app,
               <br />
-              non-negotiable.
+              your servers.
             </h2>
             <p className="text-xl text-muted-foreground leading-relaxed mb-12">
-              Enterprise-grade security isn&apos;t optional. It&apos;s built into every layer 
-              of our platform, from infrastructure to application.
+              Leaka logs into your app to test it, so you should be able to see and control everything it does. Run it yourself and keep the keys.
             </p>
 
             {/* Certifications */}
