@@ -57,3 +57,7 @@ InspirationLandingPage/
 
 # Local agent tool config
 .agents/
+
+# Claude Code local state (worktrees, personal settings)
+.claude/worktrees/
+.claude/settings.local.json
