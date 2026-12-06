@@ -10,8 +10,11 @@ Verified against:
   https://supabase.com/docs/guides/auth/jwts
 """
 
+import hashlib
 import logging
+import os
 import threading
+from datetime import datetime
 from typing import Any, Optional
 
 import httpx
@@ -140,34 +143,93 @@ def get_current_user_optional(
     except HTTPException:
         return None
 
-import hashlib
 from fastapi import Header
 from sqlalchemy.orm import Session
 from .database import get_db
 from .models import ApiKey
-from datetime import datetime
+
+
+# ── Server administration ─────────────────────────────────────────────────────
+# Global/server-wide settings (the .env-backed Slack webhook, Linear key, Resend
+# key, CI token) belong to the operator, not to every logged-in user. An admin is
+# identified by email (LEAKA_ADMIN_EMAILS, comma-separated, case-insensitive) or by
+# Supabase user id (LEAKA_ADMIN_USER_IDS, used by the worker which only knows the
+# owner id). If neither is set, nobody can change global settings through the API;
+# edit the env file instead.
+def _env_list(name: str) -> set[str]:
+    return {v.strip().lower() for v in os.getenv(name, "").split(",") if v.strip()}
+
+
+def is_server_admin(user: Optional[dict[str, Any]]) -> bool:
+    if not user:
+        return False
+    sub = str(user.get("sub") or "").lower()
+    if sub and sub in _env_list("LEAKA_ADMIN_USER_IDS"):
+        return True
+    email = str(user.get("email") or "").lower()
+    return bool(email) and email in _env_list("LEAKA_ADMIN_EMAILS")
+
+
+def require_server_admin(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
+    if not is_server_admin(user):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Server-wide settings can only be changed by a server admin "
+            "(set LEAKA_ADMIN_EMAILS) or in the server's environment file.",
+        )
+    return user
+
+
+def global_integrations_allowed(owner_id: Optional[str]) -> bool:
+    """
+    May this run owner's failures use the server-wide (env) Slack / Linear / email
+    config? Only when the instance is single-user (LEAKA_SINGLE_USER=true), the run
+    has no owner (legacy), or the owner is a server admin. Otherwise one tenant's
+    failures would be posted into the operator's channel / tracker.
+    """
+    if os.getenv("LEAKA_SINGLE_USER", "").strip().lower() in ("1", "true", "yes"):
+        return True
+    if not owner_id:
+        return True
+    return is_server_admin({"sub": owner_id})
+
+
+# ── API keys ──────────────────────────────────────────────────────────────────
+def lookup_api_key(db: Session, raw_key: str, required_scope: Optional[str] = None) -> Optional[ApiKey]:
+    """
+    Resolve a raw API key to its row, or None. Rejects expired keys and (when
+    `required_scope` is given) keys of another scope. Touches last_used_at.
+    """
+    if not raw_key:
+        return None
+    key_hash = hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
+    api_key = db.query(ApiKey).filter(ApiKey.key_hash == key_hash).first()
+    if not api_key:
+        return None
+    if api_key.expires_at is not None and api_key.expires_at <= datetime.utcnow():
+        return None
+    if required_scope and (api_key.scope or "developer") != required_scope:
+        return None
+    api_key.last_used_at = datetime.utcnow()
+    db.commit()
+    return api_key
+
 
 def get_runner_user(
     x_runner_token: str = Header(..., description="Long-lived API key for CI/CD runners"),
     db: Session = Depends(get_db)
 ) -> dict[str, Any]:
     """
-    Authenticates a CI/CD Runner using a long-lived API Key.
-    Returns a mock JWT payload dict containing `{"sub": owner_id}` 
-    so it cleanly interfaces with existing functions like _get_owned_run.
+    Authenticates a self-hosted Runner using a long-lived, unexpired API key of
+    scope "runner". Returns `{"sub": owner_id}` so it interfaces with the
+    owner-scoped lookups.
     """
-    key_hash = hashlib.sha256(x_runner_token.encode("utf-8")).hexdigest()
-    api_key = db.query(ApiKey).filter(ApiKey.key_hash == key_hash).first()
-    
+    api_key = lookup_api_key(db, x_runner_token, required_scope="runner")
     if not api_key:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or revoked Runner Token."
+            detail="Invalid, expired or revoked Runner Token."
         )
-        
-    api_key.last_used_at = datetime.utcnow()
-    db.commit()
-    
     return {"sub": api_key.owner_id, "is_runner": True, "api_key_id": api_key.id}
 
 def get_extension_user(
@@ -183,7 +245,7 @@ def get_extension_user(
             detail="Missing or invalid Authorization header. Expected 'Bearer <api_key>'."
         )
     
-    token = authorization.split(" ")[1]
+    token = authorization.split(" ", 1)[1].strip()
     
     # Try as Supabase JWT first, if it fails, try as API Key
     try:
@@ -191,16 +253,11 @@ def get_extension_user(
     except Exception:
         pass
         
-    key_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-    api_key = db.query(ApiKey).filter(ApiKey.key_hash == key_hash).first()
-    
+    api_key = lookup_api_key(db, token)
     if not api_key:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or revoked Extension API Key."
+            detail="Invalid, expired or revoked Extension API Key."
         )
-        
-    api_key.last_used_at = datetime.utcnow()
-    db.commit()
     
     return {"sub": api_key.owner_id, "is_api_key": True}

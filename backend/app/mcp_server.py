@@ -7,7 +7,9 @@ from pydantic import Field
 
 from .database import SessionLocal
 from .models import TestRun, TestCase, TestRunStatus, ApiKey, TestSuite
-from .auth import verify_token
+from fastapi import HTTPException
+from .auth import verify_token, lookup_api_key
+from .access import get_accessible_environment, get_accessible_suite
 
 logger = logging.getLogger(__name__)
 
@@ -22,10 +24,11 @@ def _verify_api_key(db, token: str) -> str:
     except Exception:
         pass
         
-    key_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-    api_key = db.query(ApiKey).filter(ApiKey.key_hash == key_hash).first()
+    # Rejects unknown, EXPIRED and runner-scope keys (the MCP/IDE surface needs a
+    # developer key; "CI Runner (Exec Only)" keys are not valid here).
+    api_key = lookup_api_key(db, token, required_scope="developer")
     if not api_key:
-        raise ValueError("Invalid API Key or JWT Token")
+        raise ValueError("Invalid or expired API Key or JWT Token")
     return api_key.owner_id
 
 # --- Define Leaka Orchestration Tools ---
@@ -47,6 +50,12 @@ async def trigger_test_suite(suite_id: int, api_key: str = Field(..., descriptio
         cases = db.query(TestCase).filter(TestCase.suite_id == suite_id).all()
         if not cases:
             return "Suite has no test cases to run."
+
+        if environment_id is not None:
+            try:
+                get_accessible_environment(db, environment_id, {"sub": owner_id})
+            except HTTPException:
+                return f"Error: Environment {environment_id} not found."
 
         from .main import _dispatch_run_task
 
@@ -168,6 +177,11 @@ async def create_test_case(name: str, target_url: str, prompt: str, success_crit
     db = SessionLocal()
     try:
         owner_id = _verify_api_key(db, api_key)
+        if suite_id is not None:
+            try:
+                get_accessible_suite(db, suite_id, {"sub": owner_id})
+            except HTTPException:
+                return f"Error: Suite {suite_id} not found."
         tc = TestCase(
             name=name,
             target_url=target_url,

@@ -206,19 +206,12 @@ function StepAuthWallet({ onNext, onSkip, appId, envId }: { onNext: () => void; 
   });
 
   const activeEnv = envs?.find((e) => e.id === envId) || envs?.[0];
-  const hasExtensionSession = activeEnv?.auth_strategy === "state_cache" && !!activeEnv?.auth_state_template;
+  const hasExtensionSession = activeEnv?.auth_strategy === "state_cache" && !!activeEnv?.auth_state_set;
 
-  let sessionCountInfo = "";
-  if (hasExtensionSession && activeEnv?.auth_state_template) {
-    try {
-      const parsed = JSON.parse(activeEnv.auth_state_template);
-      const cookies = parsed.cookies?.length || 0;
-      const ls = parsed.origins?.[0]?.localStorage?.length || 0;
-      sessionCountInfo = `${cookies} cookies & ${ls} storage items ready`;
-    } catch {
-      sessionCountInfo = "Active browser session injected";
-    }
-  }
+  // The API never returns the captured session itself, only counts.
+  const sessionCountInfo = hasExtensionSession
+    ? `${activeEnv?.auth_state_cookie_count ?? 0} cookies & ${activeEnv?.auth_state_storage_count ?? 0} storage items ready`
+    : "";
 
   const handleNextWithExtension = async () => {
     if (!appId) return handleSkip();

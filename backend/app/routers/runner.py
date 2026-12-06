@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, Body, BackgroundTasks
 from sqlalchemy.orm import Session
 from ..database import get_db
-from ..models import TestRun, Environment, TestFixture, TestScreenshot
+from ..models import TestRun, TestRunStatus, Environment, TestFixture, TestScreenshot
 from ..auth import get_runner_user
+from ..access import get_accessible_environment, get_accessible_fixture
 import json
 from datetime import datetime
 
@@ -17,11 +18,12 @@ def pull_job(job_id: str, db: Session = Depends(get_db), runner_user: dict = Dep
         
     env = None
     if run.environment_id:
-        env = db.query(Environment).filter(Environment.id == run.environment_id).first()
+        # Defense in depth: the run's owner must actually own this environment.
+        env = get_accessible_environment(db, run.environment_id, runner_user)
         
     fixture = None
     if run.fixture_id:
-        fixture = db.query(TestFixture).filter(TestFixture.id == run.fixture_id).first()
+        fixture = get_accessible_fixture(db, run.fixture_id, runner_user)
         
     return {
         "job_id": run.job_id,
@@ -47,61 +49,70 @@ def pull_job(job_id: str, db: Session = Depends(get_db), runner_user: dict = Dep
         } if fixture else None
     }
 
-@router.post("/{job_id}/status")
+_RCA_CATEGORIES = [
+    "App Bug: 404 Not Found",
+    "App Bug: UI Changed",
+    "App Bug: Assertion Failed",
+    "Infra: DNS Resolution Failed",
+    "Infra: Timeout",
+    "Test Flake: Unknown",
+]
+
 
 def categorize_failure_bg(run_id: int):
-    from app.database import SessionLocal
-    from app.llm import get_llm
-    from app.models import TestRun
-    import json
-    
+    """Background task: classify a failed runner job's root cause with the owner's LLM."""
+    import asyncio
+    import logging
+
+    from ..database import SessionLocal
+    from ..llm import get_llm
+
+    log = logging.getLogger("revguard.runner")
     db = SessionLocal()
     try:
         run = db.query(TestRun).filter(TestRun.id == run_id).first()
-        if not run or run.status != "FAILED" or run.rca_category:
+        if not run or run.status != TestRunStatus.FAILED or run.rca_category:
             return
-            
+
         llm = get_llm(owner_id=run.owner_id)
-        
-        prompt = f"""You are an expert QA engineer. Analyze the following end-to-end test failure and categorize the root cause.
-Return ONLY ONE of the following exact strings as your entire response. Do not add any markdown, punctuation, or explanation.
 
-Categories:
-- "App Bug: 404 Not Found" (If a page or endpoint was explicitly not found)
-- "App Bug: UI Changed" (If elements couldn't be found because the layout or selectors changed)
-- "App Bug: Assertion Failed" (If the app loaded, but didn't behave as expected)
-- "Infra: DNS Resolution Failed" (If the target URL could not be resolved or network failed)
-- "Infra: Timeout" (If the page took too long to load or respond)
-- "Test Flake: Unknown" (If the error is ambiguous or transient)
+        prompt = (
+            "You are an expert QA engineer. Analyze the following end-to-end test failure and "
+            "categorize the root cause.\n"
+            "Return ONLY ONE of the following exact strings as your entire response. Do not add any "
+            "markdown, punctuation, or explanation.\n\nCategories:\n"
+            + "\n".join(f'- "{c}"' for c in _RCA_CATEGORIES)
+            + f"\n\nTest Final Result:\n{run.final_result}\n\nError Message:\n{run.error_message}\n"
+        )
 
-Test Final Result:
-{run.final_result}
+        from browser_use.llm.messages import UserMessage
 
-Error Message:
-{run.error_message}
-"""
-        response = llm.invoke(prompt)
-        category = response.content.strip()
-        
-        valid_categories = [
-            "App Bug: 404 Not Found", "App Bug: UI Changed", "App Bug: Assertion Failed",
-            "Infra: DNS Resolution Failed", "Infra: Timeout", "Test Flake: Unknown"
-        ]
-        
+        response = asyncio.run(llm.ainvoke([UserMessage(content=prompt)]))
+        completion = getattr(response, "completion", response)
+        category = str(getattr(completion, "content", completion)).strip()
+
         matched = "Test Flake: Unknown"
-        for vc in valid_categories:
+        for vc in _RCA_CATEGORIES:
             if vc.lower() in category.lower():
                 matched = vc
                 break
-                
+
         run.rca_category = matched
         db.commit()
-    except Exception as e:
-        print("RCA Categorization failed:", e)
+    except Exception as exc:  # noqa: BLE001 - best-effort enrichment, never fails the job
+        log.warning("RCA categorization failed for run %s: %s", run_id, exc)
     finally:
         db.close()
 
 
+_RUNNER_STATUSES = {
+    "RUNNING": TestRunStatus.RUNNING,
+    "COMPLETED": TestRunStatus.COMPLETED,
+    "FAILED": TestRunStatus.FAILED,
+}
+
+
+@router.post("/{job_id}/status")
 def update_job_status(
     job_id: str, 
     status: str = Body(...), 
@@ -119,7 +130,11 @@ def update_job_status(
     if not run:
         raise HTTPException(404, "Job not found")
         
-    run.status = status
+    new_status = _RUNNER_STATUSES.get(str(status).upper())
+    if new_status is None:
+        raise HTTPException(422, f"Unsupported status '{status}'. Use RUNNING, COMPLETED or FAILED.")
+    status = new_status.name
+    run.status = new_status
     if status == "RUNNING" and not run.started_at:
         run.started_at = datetime.utcnow()
     elif status in ["COMPLETED", "FAILED"]:
@@ -141,7 +156,7 @@ def update_job_status(
     
 
     # If completed/failed, we could trigger RCA/Linear auto-ticketing asynchronously here.
-    if status == "FAILED" and background_tasks:
+    if new_status == TestRunStatus.FAILED and background_tasks:
         background_tasks.add_task(categorize_failure_bg, run.id)
 
     return {"success": True}

@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Optional, List, Any, Literal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from .models import TestRunStatus
 
@@ -338,6 +338,14 @@ class EnvironmentUpdate(BaseModel):
     execution_location: Optional[str] = None
 
 class EnvironmentOut(BaseModel):
+    """
+    Environment as returned to the browser. Secrets never leave the server:
+    `auth_payload` (passwords / API creds), `auth_api_headers` and a captured
+    session (`auth_state_template` for state_cache: real cookies) are replaced by
+    boolean `*_set` flags and counts. To change one, send a new value; omit the
+    field to keep the stored one. An `api_injection` template (it only contains a
+    `{{token}}` placeholder, no real secret) is still returned so it can be edited.
+    """
     id: int
     application_id: int
     name: str
@@ -346,11 +354,58 @@ class EnvironmentOut(BaseModel):
     policies: Optional[str] = None
     auth_strategy: str
     auth_api_url: Optional[str] = None
-    auth_payload: Optional[str] = None
+    auth_payload: Optional[str] = None            # always None (redacted)
+    auth_payload_set: bool = False
+    auth_api_headers_set: bool = False
     auth_token_path: Optional[str] = None
-    auth_state_template: Optional[str] = None
+    auth_state_template: Optional[str] = None     # only a {{token}} template, else None
+    auth_state_set: bool = False
+    auth_state_cookie_count: int = 0
+    auth_state_storage_count: int = 0
     execution_location: str
     created_at: datetime
+
+    @model_validator(mode="before")
+    @classmethod
+    def _redact_secrets(cls, data):
+        import json as _json
+
+        def g(key, default=None):
+            if isinstance(data, dict):
+                return data.get(key, default)
+            return getattr(data, key, default)
+
+        template = g("auth_state_template")
+        cookies = storage = 0
+        is_placeholder = bool(template) and "{{token}}" in template
+        if template and not is_placeholder:
+            try:
+                parsed = _json.loads(template)
+                cookies = len(parsed.get("cookies") or [])
+                storage = sum(len(o.get("localStorage") or []) for o in (parsed.get("origins") or []))
+            except Exception:
+                pass
+        return {
+            "id": g("id"),
+            "application_id": g("application_id"),
+            "name": g("name"),
+            "base_url": g("base_url"),
+            "variables": g("variables"),
+            "policies": g("policies"),
+            "auth_strategy": g("auth_strategy") or "none",
+            "auth_api_url": g("auth_api_url"),
+            "auth_payload": None,
+            "auth_payload_set": bool(g("auth_payload")),
+            "auth_api_headers_set": bool(g("auth_api_headers")),
+            "auth_token_path": g("auth_token_path"),
+            "auth_state_template": template if is_placeholder else None,
+            "auth_state_set": bool(template),
+            "auth_state_cookie_count": cookies,
+            "auth_state_storage_count": storage,
+            "execution_location": g("execution_location") or "cloud",
+            "created_at": g("created_at"),
+        }
+
     class Config:
         from_attributes = True
 

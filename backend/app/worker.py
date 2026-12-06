@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import platform
+import re
 import shutil
 import sys
 import uuid
@@ -33,6 +34,8 @@ from .celery_app import celery_app
 from .config import settings
 from .database import SessionLocal
 from .llm import get_llm
+from .auth import global_integrations_allowed
+from .net_guard import UnsafeURLError, assert_allowed_origin, origin_of, safe_request
 from .models import (
     LinearIssue,
     TestCase,
@@ -578,6 +581,66 @@ def _save_b64_screenshot(b64_data: str, dest_dir: str, name: str) -> Optional[st
         return None
 
 
+_SENSITIVE_VAR_RE = re.compile(r"(pass|secret|token|key|credential|auth|pwd)", re.IGNORECASE)
+
+
+def _cleanup_temp_file(path: Optional[str]) -> None:
+    """Delete a temp auth-state file (it holds live session cookies). Never raises."""
+    if not path:
+        return
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        pass
+    except OSError as exc:
+        logger.warning("Could not delete temp auth file %s: %s", path, exc)
+
+
+def _redact_environment_variables(variables: Optional[str]) -> tuple[str, dict[str, str]]:
+    """
+    Split Environment.variables into (text safe for the LLM prompt, secrets).
+    If `variables` is a JSON object, values whose key looks like a credential
+    (password / secret / token / key ...) are replaced by `<secret>env_<key></secret>`
+    placeholders and returned in `secrets` for browser-use's `sensitive_data`, so the
+    model never sees them. Anything else is passed through unchanged.
+    """
+    if not variables:
+        return "", {}
+    try:
+        parsed = json.loads(variables)
+    except (TypeError, ValueError):
+        return variables, {}
+    if not isinstance(parsed, dict):
+        return variables, {}
+    safe: dict[str, Any] = {}
+    secrets: dict[str, str] = {}
+    for key, value in parsed.items():
+        if _SENSITIVE_VAR_RE.search(str(key)) and isinstance(value, (str, int, float)) and str(value):
+            name = "env_" + re.sub(r"\W", "_", str(key))
+            secrets[name] = str(value)
+            safe[key] = f"<secret>{name}</secret>"
+        else:
+            safe[key] = value
+    return json.dumps(safe), secrets
+
+
+def _scope_sensitive_data(secrets: dict[str, str], urls: list[Optional[str]]) -> dict:
+    """
+    Build browser-use `sensitive_data`. Scoped per origin when possible
+    ({origin: {key: value}}) so the secrets are only substituted on the app's own
+    pages, never on a third-party page a prompt-injection sends the agent to.
+    """
+    origins: list[str] = []
+    for u in urls:
+        o = origin_of(u) if u else None
+        if o and o not in origins:
+            origins.append(o)
+    if not origins:
+        logger.warning("Could not derive an origin to scope sensitive_data; exposing to all domains.")
+        return dict(secrets)
+    return {o: dict(secrets) for o in origins}
+
+
 @celery_app.task(
     max_retries=3,
     autoretry_for=(Exception,),
@@ -632,26 +695,44 @@ def run_browser_test(
         raise RuntimeError(f"LLM init failed: {exc}") from exc
 
     # ── Test Data Management ──────────────────────────────────────────────────
-    import requests
     db = SessionLocal()
     env = None
     fixture = None
     fixture_teardown_url = None
     fixture_teardown_payload = None
     try:
-        from .models import Environment, TestFixture
-        if environment_id:
-            env = db.query(Environment).filter(Environment.id == environment_id).first()
-        if fixture_id:
-            fixture = db.query(TestFixture).filter(TestFixture.id == fixture_id).first()
-            if fixture:
+        from fastapi import HTTPException as _HTTPException
+        from .access import get_accessible_environment, get_accessible_fixture
+        # Defense in depth: the enqueue endpoints already check these ids, but the
+        # worker loads by id, so it re-verifies the run's owner may use them.
+        _acting_user = {"sub": owner_id}
+        try:
+            if environment_id:
+                env = get_accessible_environment(db, environment_id, _acting_user)
+            if fixture_id:
+                fixture = get_accessible_fixture(db, fixture_id, _acting_user)
                 fixture_teardown_url = fixture.teardown_api_url
                 fixture_teardown_payload = fixture.teardown_payload
+        except _HTTPException:
+            _update_db_status(
+                job_id,
+                status=TestRunStatus.FAILED,
+                patch={
+                    "error_message": "Environment or fixture not found, or not accessible to the run's owner.",
+                    "completed_at": datetime.utcnow(),
+                    "is_successful": False,
+                },
+            )
+            return {"job_id": job_id, "status": TestRunStatus.FAILED.value, "is_successful": False}
     finally:
         db.close()
 
     # Build the full task string
     task_parts = []
+    # Credentials the LLM must never see: placeholder -> real value (browser-use
+    # `sensitive_data`; substituted at action time, only on the app's own origins).
+    sensitive_values: dict[str, str] = {}
+    sensitive_origins: list[Optional[str]] = []
     
     # 1. Environment scoping
     if env:
@@ -664,8 +745,17 @@ def run_browser_test(
         elif not target_url:
             target_url = env.base_url
             
+        sensitive_origins.append(env.base_url)
         if env.variables:
-            task_parts.append(f"Environment Variables (Credentials/Config): {env.variables}")
+            _vars_text, _var_secrets = _redact_environment_variables(env.variables)
+            sensitive_values.update(_var_secrets)
+            task_parts.append(f"Environment Variables (Credentials/Config): {_vars_text}")
+            if _var_secrets:
+                task_parts.append(
+                    "Values written as <secret>name</secret> are credential placeholders: "
+                    "type them exactly as written (including the tags); the real value is "
+                    "substituted for you."
+                )
 
         if env.policies:
             task_parts.append(
@@ -685,7 +775,7 @@ def run_browser_test(
     if fixture:
         try:
             payload = json.loads(fixture.setup_payload) if fixture.setup_payload else {}
-            resp = requests.post(fixture.setup_api_url, json=payload, timeout=15)
+            resp = safe_request("POST", fixture.setup_api_url, json=payload, timeout=15)
             resp.raise_for_status()
             fixture_data = resp.json()
             task_parts.append(f"Provisioned Test Data (Fixture): {json.dumps(fixture_data)}")
@@ -721,18 +811,25 @@ def run_browser_test(
                     u = creds.get("username")
                     p = creds.get("password")
                     if u and p:
+                        # The model only ever sees placeholders; browser-use swaps in the
+                        # real values when it types (see Agent(sensitive_data=...)).
+                        sensitive_values["leaka_login_username"] = str(u)
+                        sensitive_values["leaka_login_password"] = str(p)
+                        sensitive_origins.append(l_url)
                         task_parts.insert(0, (
                             f"AUTHENTICATION STEP (execute first):\n"
                             f"1. Navigate to {l_url}\n"
-                            f"2. Fill in the login form with username/email: '{u}' and password: '{p}'\n"
+                            f"2. Fill in the login form with username/email: '<secret>leaka_login_username</secret>' "
+                            f"and password: '<secret>leaka_login_password</secret>' "
+                            f"(type the placeholders exactly as written; the real values are substituted for you)\n"
                             f"3. Submit the login form and wait until successfully authenticated.\n"
                             f"4. Once authenticated, proceed to the test instructions below:\n"
                         ))
-                        task_parts.append(f"Visual Auth: Provisioned login instructions for user '{u}'.")
+                        task_parts.append("Visual Auth: Provisioned login instructions (credentials hidden).")
             elif env.auth_strategy in ("api_injection", "ephemeral_users"):
                 payload = json.loads(env.auth_payload) if env.auth_payload else {}
                 headers = json.loads(env.auth_api_headers) if getattr(env, 'auth_api_headers', None) else {}
-                resp = requests.post(env.auth_api_url, json=payload, headers=headers, timeout=15)
+                resp = safe_request("POST", env.auth_api_url, json=payload, headers=headers, timeout=15)
                 resp.raise_for_status()
                 auth_data = resp.json()
                 
@@ -767,6 +864,7 @@ def run_browser_test(
                     storage_state_dict = temp_state_path
                     task_parts.append(f"Enterprise Auth (API Injection): Successfully provisioned headless session.")
         except Exception as e:
+            _cleanup_temp_file(storage_state_dict)
             _update_db_status(
                 job_id,
                 status=TestRunStatus.FAILED,
@@ -838,6 +936,13 @@ def run_browser_test(
     import os
     har_path = os.path.join(tempfile.gettempdir(), f"har_{job_id}.json")
 
+    # API requests the LLM may issue are limited to the test's own origin(s).
+    api_allowed_origins = [target_url, env.base_url if env else None]
+    agent_sensitive_data = (
+        _scope_sensitive_data(sensitive_values, sensitive_origins + [target_url])
+        if sensitive_values else None
+    )
+
     async def _run_agent():
         from browser_use import Agent
         from browser_use.browser.session import BrowserSession
@@ -856,13 +961,18 @@ def run_browser_test(
             headers_json: JSON string of headers (e.g. '{"Authorization": "Bearer ..."}'). You MUST use credentials from Environment Variables if required.
             body_json: JSON string of the request body (or empty '{}' if none).
             """
-            import requests
             import json
             try:
+                # This action is callable by the LLM, i.e. by any prompt injected into a
+                # page under test. Restrict it to the target origin and block internal
+                # addresses (SSRF) before any request leaves the worker.
+                assert_allowed_origin(url, api_allowed_origins)
                 headers = json.loads(headers_json)
                 body = json.loads(body_json)
-                resp = requests.request(method, url, headers=headers, json=body if body else None, timeout=15)
-                return f"Status Code: {resp.status_code}\nResponse Body: {resp.text}"
+                resp = safe_request(method, url, headers=headers, json=body if body else None, timeout=15)
+                return f"Status Code: {resp.status_code}\nResponse Body: {resp.text[:20000]}"
+            except UnsafeURLError as e:
+                return f"API Request Blocked: {e}"
             except Exception as e:
                 return f"API Request Failed: {e}"
 
@@ -977,6 +1087,7 @@ def run_browser_test(
             llm_timeout=60,
             message_compaction=False,
             register_new_step_callback=_on_step,
+            sensitive_data=agent_sensitive_data,
         )
         history = await agent.run(max_steps=max_steps)
 
@@ -1032,6 +1143,8 @@ def run_browser_test(
         try:
             history, dom_html, final_failure_shot_rel = loop.run_until_complete(_run_agent())
         finally:
+            # The auth-state file holds live session cookies: never leave it on disk.
+            _cleanup_temp_file(storage_state_dict)
             # Give pending callbacks a chance to finish before closing
             try:
                 loop.run_until_complete(asyncio.sleep(0.1))
@@ -1062,7 +1175,11 @@ def run_browser_test(
                     _db.query(UserSettings).filter(UserSettings.owner_id == _owner).first()
                     if _owner else None
                 )
-                _wh = (_u.slack_webhook_url if _u else None) or settings.SLACK_WEBHOOK_URL
+                # The server-wide webhook is only for the operator / single-user installs;
+                # never post one tenant's failure into another's channel.
+                _wh = (_u.slack_webhook_url if _u else None) or (
+                    settings.SLACK_WEBHOOK_URL if global_integrations_allowed(_owner) else None
+                )
                 _bot_token = getattr(_u, 'slack_bot_token', None) if _u else None
                 _channel_id = getattr(_u, 'slack_channel_id', None) if _u else None
                 _enabled = _u.slack_auto_alert_on_failure if _u else True
@@ -1587,8 +1704,10 @@ def run_browser_test(
                     shot_count = len(screenshots_persisted)
 
                     # ---- Linear auto-ticket ----
+                    _global_ok = global_integrations_allowed(run.owner_id if run else None)
                     if (
                         run_id is not None
+                        and _global_ok
                         and settings.LINEAR_API_KEY
                         and settings.LINEAR_TEAM_ID
                     ):
@@ -1709,7 +1828,7 @@ def run_browser_test(
                             logger.warning("Jira auto-ticket failed for job_id=%s: %s", job_id, j_exc)
 
                     # ---- Resend email auto-alert ----
-                    if settings.RESEND_API_KEY and settings.EMAIL_ALERT_TO:
+                    if _global_ok and settings.RESEND_API_KEY and settings.EMAIL_ALERT_TO:
                         try:
                             steps_payload = (
                                 patch.get("steps_log")
@@ -1769,7 +1888,11 @@ def run_browser_test(
                             job_id,
                         )
 
-                    effective_webhook = user_slack_url or settings.SLACK_WEBHOOK_URL
+                    # Global webhook only for the operator / single-user installs (see
+                    # auth.global_integrations_allowed); other tenants need their own config.
+                    effective_webhook = user_slack_url or (
+                        settings.SLACK_WEBHOOK_URL if _global_ok else None
+                    )
                     has_slack_creds = bool(effective_webhook) or (bool(user_slack_bot_token) and bool(user_slack_channel_id))
                     logger.info(
                         "Slack gate: has_creds=%s enabled=%s (job_id=%s)",
@@ -1902,7 +2025,7 @@ def run_browser_test(
         if fixture_teardown_url:
             try:
                 payload = json.loads(fixture_teardown_payload) if fixture_teardown_payload else {}
-                requests.post(fixture_teardown_url, json=payload, timeout=15)
+                safe_request("POST", fixture_teardown_url, json=payload, timeout=15)
                 logger.info("Fixture teardown completed for job_id=%s", job_id)
             except Exception as e:
                 logger.warning("Fixture teardown failed (job_id=%s): %s", job_id, e)
@@ -1931,7 +2054,7 @@ def run_browser_test(
         if fixture_teardown_url:
             try:
                 payload = json.loads(fixture_teardown_payload) if fixture_teardown_payload else {}
-                requests.post(fixture_teardown_url, json=payload, timeout=15)
+                safe_request("POST", fixture_teardown_url, json=payload, timeout=15)
                 logger.info("Fixture teardown completed for job_id=%s after error", job_id)
             except Exception as e:
                 logger.warning("Fixture teardown failed after error (job_id=%s): %s", job_id, e)
