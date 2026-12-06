@@ -134,7 +134,7 @@ def test_ingest_map_recommend_run(monkeypatch):
         assert ids["tc_id"] in rec["recommended_test_ids"]
 
         # /run dispatches the recommended test (mock the run dispatch).
-        import app.main as MAIN
+        import app.routers.repos as MAIN
         monkeypatch.setattr(MAIN, "_dispatch_run_task", lambda **kw: "task-mock")
         run = client.post(f"/api/applications/{ids['app_id']}/diffs/{ids['diff_id']}/run").json()
         assert len(run["job_ids"]) == 1

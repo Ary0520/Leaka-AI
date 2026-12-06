@@ -1616,7 +1616,7 @@ def run_browser_test(
                             if not run.validation_for_job_id:
                                 logger.info(f"Test {tc.id} categorized as PRODUCT_BUG. Dispatching Validation Run.")
                                 # Dispatch validation run and skip integrations for now
-                                from .main import _dispatch_run_task
+                                from .dispatch import _dispatch_run_task
                                 import uuid
                                 
                                 val_job_id = uuid.uuid4().hex

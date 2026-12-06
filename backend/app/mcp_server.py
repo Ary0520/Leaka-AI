@@ -57,7 +57,7 @@ async def trigger_test_suite(suite_id: int, api_key: str = Field(..., descriptio
             except HTTPException:
                 return f"Error: Environment {environment_id} not found."
 
-        from .main import _dispatch_run_task
+        from .dispatch import _dispatch_run_task
 
         run_group_id = str(uuid.uuid4())
         job_ids = []
