@@ -5,27 +5,39 @@ import { useEffect, useRef, useState } from "react";
 const features = [
   {
     number: "01",
-    title: "Plain-English authoring",
-    description: "Describe a test the way you'd explain it to a teammate. No Selenium scripts, no XPath, no CSS selectors to maintain.",
+    title: "Tests in plain English",
+    description: "Describe a flow the way you'd explain it to a teammate. No Selenium scripts, no XPath, no selectors to maintain. Add hard assertions (text on the page, the final URL, a regex) so the agent can't wave a real failure through.",
     visual: "deploy",
   },
   {
     number: "02",
-    title: "Visual, selector-free execution",
-    description: "The agent sees your app the way a user does — it reads the rendered screen and acts on it, so a class-name refactor doesn't break the suite.",
-    visual: "ai",
+    title: "Gets past the login screen",
+    description: "Real apps sit behind auth. Leaka can sign in with a test account, reuse a session synced from your browser by the Leaka extension, or call your auth API for a fresh token before every run.",
+    visual: "security",
   },
   {
     number: "03",
-    title: "Root cause, not just red/green",
-    description: "Every failure comes with step-by-step screenshots, the network log, console errors and an AI label for the likely cause: product bug, flaky test, environment or the test itself.",
-    visual: "collab",
+    title: "A living map of your app",
+    description: "Leaka explores your app and builds a graph of its pages, forms and flows. It remembers it between runs, shows what changed, weights flows by business risk, and points out the important ones with no test yet.",
+    visual: "ai",
   },
   {
     number: "04",
-    title: "Runs on your infrastructure",
-    description: "Self-host Leaka with Docker. Screenshots, DOM snapshots and staging credentials stay on your servers and go only to the model provider you choose.",
-    visual: "security",
+    title: "Knows what a pull request touches",
+    description: "Connect a GitHub repo and Leaka maps each PR's changed files to the flows they affect, recommends the tests to run, and reports pass or fail back as a commit status.",
+    visual: "collab",
+  },
+  {
+    number: "05",
+    title: "Evidence, not just red or green",
+    description: "Every run keeps step-by-step screenshots, the network log and console errors, with an AI label for the likely cause. Tests the AI judges flaky are quarantined automatically.",
+    visual: "deploy",
+  },
+  {
+    number: "06",
+    title: "Works with your coding agent",
+    description: "Leaka exposes an MCP server, so Claude Code, Cursor or any MCP client can trigger a suite, wait for the verdict and read why a test failed, right where you're already working.",
+    visual: "ai",
   },
 ];
 
@@ -330,9 +342,9 @@ export function FeaturesSection() {
               isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
             }`}
           >
-            Everything you need.
+            More than a browser bot.
             <br />
-            <span className="text-muted-foreground">Nothing you don&apos;t.</span>
+            <span className="text-muted-foreground">A memory of your app.</span>
           </h2>
         </div>
 

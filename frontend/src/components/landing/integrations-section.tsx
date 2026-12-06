@@ -50,12 +50,12 @@ export function IntegrationsSection() {
             <span className="w-8 h-px bg-foreground/30" />
           </span>
           <h2 className="text-4xl lg:text-6xl font-display tracking-tight mb-6">
-            Works with everything
+            Reports where
             <br />
-            you already use.
+            your team already looks.
           </h2>
           <p className="text-xl text-muted-foreground">
-            Plug directly into your CI/CD pipelines, issue trackers, and alerting tools.
+            Trigger runs from GitHub Actions or your coding agent, and send failures to Slack, Jira, Linear or email.
           </p>
         </div>
 

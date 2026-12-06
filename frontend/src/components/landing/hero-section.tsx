@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight } from "lucide-react";
 import { AnimatedSphere } from "./animated-sphere";
 
-const words = ["test", "verify", "secure", "ship"];
+const words = ["test", "explore", "verify", "guard"];
 
 export function HeroSection() {
   const [isVisible, setIsVisible] = useState(false);

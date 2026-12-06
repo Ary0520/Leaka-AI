@@ -68,8 +68,8 @@ export function CtaSection() {
                     className="bg-foreground hover:bg-foreground/90 text-background px-8 h-14 text-base rounded-full group"
                     asChild
                   >
-                    <a href="#pricing">
-                      Start building free
+                    <a href="https://github.com/Ary0520/Leaka-AI" target="_blank" rel="noopener noreferrer">
+                      Get it on GitHub
                       <ArrowRight className="w-4 h-4 ml-2 transition-transform group-hover:translate-x-1" />
                     </a>
                   </Button>
@@ -86,7 +86,7 @@ export function CtaSection() {
                 </div>
 
                 <p className="text-sm text-muted-foreground mt-8 font-mono">
-                  No credit card required
+                  Free · Open source · AGPL-3.0
                 </p>
               </div>
 
