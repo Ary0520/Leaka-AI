@@ -30,8 +30,10 @@ import os
 import threading
 from typing import Any, Optional, Protocol
 
-from sqlalchemy import text as sql_text
+from sqlalchemy import bindparam, text as sql_text
 from sqlalchemy.orm import Session
+
+from ..config import settings
 
 logger = logging.getLogger("revguard.embeddings")
 
@@ -162,6 +164,18 @@ def content_hash(textval: str) -> str:
 # ---------------------------------------------------------------------------
 # Embed + store with dedup (cost governance)
 # ---------------------------------------------------------------------------
+# Dialect-portable "hash IN (...)" lookup (expanding bind param; no Postgres ANY()).
+_SELECT_BY_HASHES = sql_text(
+    "SELECT content_hash, id FROM embeddings "
+    "WHERE model_id = :m AND content_hash IN :hashes"
+).bindparams(bindparam("hashes", expanding=True))
+
+
+def vector_store_available() -> bool:
+    """The embeddings table (pgvector) only exists on Postgres; SQLite has none."""
+    return settings.DATABASE_URL.startswith("postgres")
+
+
 def embed_and_store(
     db: Session,
     texts: list[str],
@@ -182,6 +196,9 @@ def embed_and_store(
     """
     if not texts:
         return {}
+    if not vector_store_available():
+        # No embeddings table off Postgres: callers degrade to identity-only.
+        raise EmbeddingUnavailable("vector store requires Postgres + pgvector")
 
     emb = embedder or get_embedder()
     model_id = emb.model_id
@@ -194,10 +211,7 @@ def embed_and_store(
     # 1. Which hashes already exist for this model?
     existing: dict[str, int] = {}
     rows = db.execute(
-        sql_text(
-            "SELECT content_hash, id FROM embeddings "
-            "WHERE model_id = :m AND content_hash = ANY(:hashes)"
-        ),
+        _SELECT_BY_HASHES,
         {"m": model_id, "hashes": unique_hashes},
     ).fetchall()
     for ch, rid in rows:
@@ -245,10 +259,7 @@ def embed_and_store(
 
         # Re-read to get ids for the just-inserted (and any concurrently-inserted) rows
         rows2 = db.execute(
-            sql_text(
-                "SELECT content_hash, id FROM embeddings "
-                "WHERE model_id = :m AND content_hash = ANY(:hashes)"
-            ),
+            _SELECT_BY_HASHES,
             {"m": model_id, "hashes": missing_hashes},
         ).fetchall()
         for ch, rid in rows2:
