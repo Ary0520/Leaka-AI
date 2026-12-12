@@ -29,6 +29,27 @@ def _get_sync_executor() -> ThreadPoolExecutor:
     return _SYNC_DEMO_EXECUTOR
 
 
+def _inherit_from_test_case(
+    test_case_id: int, environment_id: Optional[int], fixture_id: Optional[int]
+) -> tuple[Optional[int], Optional[int]]:
+    """Use the saved test's environment and fixture unless the run names its own.
+
+    Suite, CI and pull request runs only pass the test, so without this they ran signed out.
+    The worker still checks that the run's owner may use what it is given.
+    """
+    from .database import SessionLocal
+    from .models import TestCase
+
+    db = SessionLocal()
+    try:
+        tc = db.query(TestCase).filter(TestCase.id == test_case_id).first()
+        if not tc:
+            return environment_id, fixture_id
+        return environment_id or tc.environment_id, fixture_id or tc.fixture_id
+    finally:
+        db.close()
+
+
 def _dispatch_run_task(
     job_id: str,
     *,
@@ -50,6 +71,9 @@ def _dispatch_run_task(
                            background thread. No mocking. All DB writes, screenshots,
                            DOM snapshots, and auto-integrations run identically.
     """
+    if test_case_id and not (environment_id and fixture_id):
+        environment_id, fixture_id = _inherit_from_test_case(test_case_id, environment_id, fixture_id)
+
     if environment_id:
         from .database import SessionLocal
         from .models import Environment

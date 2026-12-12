@@ -244,3 +244,44 @@ def test_snapshots_list_and_diff():
         assert "cart" not in diff["removed"]
     finally:
         _cleanup(OWNER_A)
+
+
+def test_deleting_an_explored_application_removes_its_map_but_keeps_tests():
+    """Used to fail with a foreign key error as soon as an app had been explored once."""
+    from app.models import Environment, TestCase as Case
+
+    _as(OWNER_A)
+    app_id = _seed_reconciled_app(OWNER_A, [
+        {"url": "https://s.com/a", "label": "A", "node_type": "page"},
+        {"url": "https://s.com/b", "label": "B", "node_type": "page"},
+    ])
+    other_id = _seed_reconciled_app(OWNER_A, [{"url": "https://s.com/a", "label": "A", "node_type": "page"}])
+    db = SessionLocal()
+    try:
+        env = Environment(application_id=app_id, name="Staging", base_url="https://s.com")
+        db.add(env)
+        db.flush()
+        case = Case(owner_id=OWNER_A, name="Keep me", prompt="Open the page", environment_id=env.id)
+        db.add(case)
+        db.commit()
+        case_id = case.id
+        snapshots = [s.id for s in db.query(GraphSnapshot).filter_by(application_id=app_id)]
+        assert snapshots
+    finally:
+        db.close()
+
+    assert client.delete(f"/api/applications/{app_id}").status_code == 204
+
+    db = SessionLocal()
+    try:
+        for table in Base.metadata.sorted_tables:
+            if "application_id" in table.c:
+                left = db.query(table).filter(table.c.application_id == app_id).count()
+                assert left == 0, f"{table.name} still has {left} rows"
+        assert db.query(SnapshotMember).filter(SnapshotMember.snapshot_id.in_(snapshots)).count() == 0
+        assert db.query(Case).filter_by(id=case_id).one().environment_id is None
+        assert db.query(GraphNode).filter_by(application_id=other_id).count() == 1
+        db.query(Case).filter_by(id=case_id).delete()
+        db.commit()
+    finally:
+        db.close()

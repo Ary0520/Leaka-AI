@@ -42,7 +42,10 @@ router = APIRouter()
 @router.post("/api/test-cases", response_model=TestCaseOut)
 def create_test_case(body: TestCaseCreate, db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
     # Foreign ids from the client must belong to the caller (404 otherwise).
-    validate_run_references(db, user, workspace_id=body.workspace_id, suite_id=body.suite_id)
+    validate_run_references(
+        db, user, workspace_id=body.workspace_id, suite_id=body.suite_id,
+        environment_id=body.environment_id, fixture_id=body.fixture_id,
+    )
     data = body.model_dump()
     # assertions is a list of Assertion models → serialize to JSON string column
     assertions = data.pop("assertions", None)
@@ -136,8 +139,9 @@ def update_test_case(
     user: dict = Depends(get_current_user),
 ):
     tc = _get_owned_test_case(db, id, user)
-    if body.suite_id is not None:
-        validate_run_references(db, user, suite_id=body.suite_id)
+    validate_run_references(
+        db, user, suite_id=body.suite_id, environment_id=body.environment_id, fixture_id=body.fixture_id,
+    )
     for field, value in body.model_dump(exclude_unset=True).items():
         if field == "assertions":
             # Serialize list → JSON string; empty list / None clears it

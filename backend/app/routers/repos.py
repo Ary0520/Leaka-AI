@@ -446,6 +446,7 @@ def run_diff_recommendation(
         run = TestRun(
             job_id=job_id, owner_id=owner_id, test_case_id=tc.id,
             workspace_id=tc.workspace_id,
+            environment_id=tc.environment_id, fixture_id=tc.fixture_id,
             name=f"[PR] {tc.name}", prompt=tc.prompt, target_url=tc.target_url,
             success_criteria=tc.success_criteria, assertions=tc.assertions,
             status=TestRunStatus.PENDING,

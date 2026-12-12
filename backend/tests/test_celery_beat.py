@@ -12,3 +12,16 @@ def test_memory_tasks_are_scheduled_and_registered():
     for entry in sched.values():
         assert entry["task"] in celery_app.tasks
         assert entry["schedule"] > 0
+
+
+def test_worker_processes_do_not_share_database_connections():
+    """A forked worker must not reuse a connection its parent opened."""
+    from celery.signals import worker_process_init
+
+    from app.database import engine
+
+    with engine.connect():
+        pass  # leaves a connection in the pool, as the parent process would
+    inherited = engine.pool
+    worker_process_init.send(sender=None)
+    assert engine.pool is not inherited

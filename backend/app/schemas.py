@@ -37,6 +37,9 @@ class TestCaseBase(BaseModel):
     success_criteria: Optional[str] = None
     target_url: Optional[str] = None
     suite_id: Optional[int] = None
+    # Where the test runs and how it signs in. Every later run of the test uses these.
+    environment_id: Optional[int] = None
+    fixture_id: Optional[int] = None
     assertions: Optional[List[Assertion]] = None
 
 
@@ -56,6 +59,8 @@ class TestCaseUpdate(BaseModel):
     success_criteria: Optional[str] = None
     target_url: Optional[str] = None
     suite_id: Optional[int] = None
+    environment_id: Optional[int] = None
+    fixture_id: Optional[int] = None
     is_quarantined: Optional[bool] = None
     assertions: Optional[List[Assertion]] = None
 
@@ -67,6 +72,8 @@ class TestCaseOut(BaseModel):
     success_criteria: Optional[str] = None
     target_url: Optional[str] = None
     suite_id: Optional[int] = None
+    environment_id: Optional[int] = None
+    fixture_id: Optional[int] = None
     is_quarantined: bool = False
     # Stored as a JSON string in the DB column; exposed as a parsed list.
     assertions: Optional[List[Assertion]] = None

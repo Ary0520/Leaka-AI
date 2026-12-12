@@ -7,10 +7,11 @@ from fastapi import (
     Depends,
     status,
 )
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from ..deps import _get_owned_application
-from ..database import get_db
+from ..database import Base, get_db
 from ..auth import (
     get_current_user,
 )
@@ -113,7 +114,30 @@ def update_application(
 
 @router.delete("/api/applications/{app_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_application(app_id: int, db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
-    app_row = _get_owned_application(db, app_id, user)
-    db.delete(app_row)
+    _get_owned_application(db, app_id, user)
+    _purge_application(db, app_id)
     db.commit()
     return None
+
+
+def _purge_application(db: Session, app_id: int) -> None:
+    """Delete an application with everything Leaka learned about it (map, snapshots,
+    coverage, memory, repo link), children first so no foreign key blocks it.
+    Tests and runs are the user's own work: they stay, without the deleted environment.
+    """
+    owned = {t for t in Base.metadata.tables.values() if "application_id" in t.c}
+    for table in reversed(Base.metadata.sorted_tables):
+        if table in owned:
+            db.execute(delete(table).where(table.c.application_id == app_id))
+            continue
+        for column in table.c:
+            for fk in column.foreign_keys:
+                parent = fk.column.table
+                if parent not in owned:
+                    continue
+                gone = column.in_(select(fk.column).where(parent.c.application_id == app_id))
+                if column.nullable:
+                    db.execute(update(table).where(gone).values({column.name: None}))
+                else:
+                    db.execute(delete(table).where(gone))
+    db.execute(delete(Application).where(Application.id == app_id))
