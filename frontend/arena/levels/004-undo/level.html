@@ -1,0 +1,14 @@
+<h1>Inbox</h1>
+<div id="list"></div>
+<div class="row" id="bar" hidden><span role="status">Email deleted.</span><button class="plain" id="undo">Undo</button></div>
+<script>
+  let mails = ["Rent receipt", "Dinner on Friday?", "Your flight to Goa", "Weekly report"], last = null;
+  const draw = () => {
+    list.innerHTML = mails.map((m, i) => `<div class="line"><span>${m}</span><button class="plain" data-i="${i}" aria-label="Delete ${m}">Delete</button></div>`).join("");
+    list.querySelectorAll("button").forEach(b => b.onclick = () => {
+      const i = +b.dataset.i; last = [i, mails[i]]; mails.splice(i, 1); bar.hidden = false; draw();
+    });
+  };
+  undo.onclick = () => { mails.splice(__BUG__ ? mails.length : last[0], 0, last[1]); bar.hidden = true; draw(); };
+  draw();
+</script>

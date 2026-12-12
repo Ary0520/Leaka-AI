@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1c1b19; background: #fff; }
+  h1 { font-size: 20px; margin: 0 0 16px; }
+  button { font: inherit; padding: 8px 14px; border: 1px solid #1c1b19; border-radius: 8px; background: #1c1b19; color: #fff; cursor: pointer; }
+  button.plain { background: #fff; color: #1c1b19; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  input { font: inherit; padding: 8px 10px; border: 1px solid #8a877f; border-radius: 8px; max-width: 100%; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+  .line { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #e4e1da; }
+  .ok { color: #17693a; } .bad { color: #a32020; } .muted { color: #6b6860; }
+</style>
+</head>
+<body>
+{{LEVEL}}
+</body>
+</html>

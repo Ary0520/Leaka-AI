@@ -1,0 +1,7 @@
+{
+  "title": "Pay once",
+  "rule": "However many times you tap Pay, you are charged once.",
+  "bug": "Tapping Pay again while it's processing charges you twice.",
+  "kind": "timing",
+  "author": "Ary0520"
+}

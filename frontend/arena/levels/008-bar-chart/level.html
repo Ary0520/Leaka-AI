@@ -1,0 +1,11 @@
+<h1>Coffees sold this week</h1>
+<canvas id="c" width="440" height="240" style="max-width:100%" role="img" aria-label="Bar chart of coffees sold each day"></canvas>
+<script>
+  const days = [["Mon", 32], ["Tue", 58], ["Wed", 74], ["Thu", 41], ["Fri", 66]];
+  const g = c.getContext("2d"); g.font = "15px system-ui, sans-serif"; g.textAlign = "center";
+  days.forEach(([d, v], i) => {
+    const x = 20 + i * 84, h = (__BUG__ && d === "Wed" ? 49 : v) * 2.3;
+    g.fillStyle = "#c2571b"; g.fillRect(x, 205 - h, 56, h);
+    g.fillStyle = "#1c1b19"; g.fillText(v, x + 28, 198 - h); g.fillText(d, x + 28, 226);
+  });
+</script>

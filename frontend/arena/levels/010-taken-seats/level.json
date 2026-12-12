@@ -1,0 +1,7 @@
+{
+  "title": "Taken seats",
+  "rule": "Grey seats are taken. You can't select them.",
+  "bug": "One grey seat, C4, can be selected.",
+  "kind": "edge case",
+  "author": "Ary0520"
+}

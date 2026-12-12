@@ -1,0 +1,9 @@
+<h1>Camping gear</h1>
+<div class="row"><button id="sort">Sort by price</button></div>
+<div id="list"></div>
+<script>
+  const items = [["Lantern", "25"], ["Tent", "100"], ["Mug", "9"], ["Stove", "18"]];
+  const draw = () => list.innerHTML = items.map(([n, p]) => `<div class="line"><span>${n}</span><span>$${p}</span></div>`).join("");
+  sort.onclick = () => { items.sort((a, b) => __BUG__ ? (a[1] < b[1] ? -1 : 1) : a[1] - b[1]); draw(); };
+  draw();
+</script>

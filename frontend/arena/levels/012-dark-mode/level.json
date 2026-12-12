@@ -1,0 +1,7 @@
+{
+  "title": "Dark mode",
+  "rule": "Dark mode changes the whole page, and every line of text stays easy to read.",
+  "bug": "The delivery address turns almost black on black.",
+  "kind": "visual",
+  "author": "Ary0520"
+}

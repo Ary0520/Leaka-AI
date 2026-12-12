@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { AppShell } from "./app-shell";
 
 // These paths render without the sidebar/shell
-const NO_SHELL_PATHS = ["/login", "/auth", "/", "/onboard"];
+const NO_SHELL_PATHS = ["/login", "/auth", "/", "/onboard", "/play"];
 
 export function ConditionalShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();

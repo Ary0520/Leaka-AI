@@ -1,0 +1,7 @@
+{
+  "title": "Undo",
+  "rule": "Undo brings back the email you just deleted, exactly where it was.",
+  "bug": "Undo puts the email back at the bottom of the list.",
+  "kind": "state",
+  "author": "Ary0520"
+}

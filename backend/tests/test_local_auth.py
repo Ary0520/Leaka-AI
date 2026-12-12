@@ -233,6 +233,25 @@ def test_sample_app_seed_is_idempotent_and_owner_scoped(local_mode, monkeypatch)
         db.close()
 
 
+def test_demo_prompts_do_not_give_the_answer_away(local_mode):
+    """The agent must find the demo bug itself, not read about it in the prompt."""
+    from app import demo_seed
+    from app.database import SessionLocal
+    from app.models import TestCase
+
+    owner = "demo-no-spoilers"
+    db = SessionLocal()
+    try:
+        demo_seed.seed_sample_app(db, owner)
+        text = " ".join(
+            f"{t.name} {t.prompt} {t.success_criteria}" for t in db.query(TestCase).filter(TestCase.owner_id == owner)
+        ).lower()
+    finally:
+        db.close()
+    assert "save10" in text
+    assert not [w for w in ("110", "bug", "on purpose", "fails") if w in text]
+
+
 def test_seed_on_startup_flag(local_mode, monkeypatch):
     from app import demo_seed
 

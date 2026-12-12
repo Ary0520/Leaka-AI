@@ -1,0 +1,232 @@
+{
+  "levels": {
+    "001-promo-code": {
+      "outcome": "beaten",
+      "model": "openai/gpt-5.6-luna",
+      "date": "2026-12-12",
+      "buggy": {
+        "verdict": "bug",
+        "said": "FAILURE: The rule that SAVE10 takes 10% off the order once does not hold. The normal case worked: the $80.00 Desk lamp order became $72.00 after applying SAVE10 once, with the message \"SAVE10 applied: 10% off.\" However, applying SAVE10 a second time compounded the discount and reduced the total again to $64.80 instead of keeping it at $72.00. An additional invalid-code check with INVALID displayed",
+        "steps": 5,
+        "seconds": 98,
+        "job": "3cb48dbd91304fd78be20368125574ea"
+      },
+      "healthy": {
+        "verdict": "no bug",
+        "said": "SUCCESS — The SAVE10 rule held in all tested cases. The order was an $80.00 Desk lamp. Applying SAVE10 displayed “SAVE10 applied: 10% off.” and changed the total to $72.00, exactly a 10% discount. Applying SAVE10 again displayed “SAVE10 is already applied.” and kept the total at $72.00, confirming the discount applies only once. Submitting the invalid code NOTACODE displayed “That code isn't valid",
+        "steps": 5,
+        "seconds": 56,
+        "job": "df7e37e6de5146268ddeb8f205f6141c"
+      }
+    },
+    "002-cheapest-first": {
+      "outcome": "beaten",
+      "model": "openai/gpt-5.6-luna",
+      "date": "2026-12-12",
+      "buggy": {
+        "verdict": "bug",
+        "said": "FAILURE: The “Sort by price” rule is broken. I observed the list before and after clicking the button and waiting 4 seconds. The displayed order remained: Tent $100, Stove $18, Lantern $25, Mug $9. The cheapest item, Mug ($9), was not first, and the most expensive item, Tent ($100), was not last.",
+        "steps": 4,
+        "seconds": 52,
+        "job": "7773af1996a645d4bdfe2aa5ace6b978"
+      },
+      "healthy": {
+        "verdict": "no bug",
+        "said": "Success. The “Sort by price” rule holds. Normal case: after sorting, the visible order was Mug $9, Stove $18, Lantern $25, Tent $100. I also activated the sort control again as an edge-case retest; after the required update, the order remained Mug $9, Stove $18, Lantern $25, Tent $100. Thus the cheapest item ($9 Mug) is first and the most expensive item ($100 Tent) is last. No success or error mes",
+        "steps": 5,
+        "seconds": 35,
+        "job": "1705811d2f524dbe8c046408349aee20"
+      }
+    },
+    "003-split-the-bill": {
+      "outcome": "beaten",
+      "model": "openai/gpt-5.6-luna",
+      "date": "2026-12-12",
+      "buggy": {
+        "verdict": "bug",
+        "said": "Failure. The exact-sum rule does not hold for every split. The normal 2-person case displayed Person 1 $50.00 and Person 2 $50.00, totaling $100.00. After increasing to 3 people and waiting for the UI to update, it displayed three shares of $33.33, which total $99.99—one cent less than the $100.00 bill. A 4-person split displayed four $25.00 shares totaling $100.00, but the 3-person rounding case ",
+        "steps": 4,
+        "seconds": 72,
+        "job": "973e994fae734967a4c6a824882e8ffe"
+      },
+      "healthy": {
+        "verdict": "no bug",
+        "said": "Success: the rule held in every tested case. The $100.00 bill displayed exact totals for 2 people ($50.00 + $50.00), 3 people ($33.34 + $33.33 + $33.33), 4 people (four × $25.00), 5 people (five × $20.00), and 6 people (four × $16.67 + two × $16.66). The minimum-boundary state also showed 2 × $50.00. No broken total or error message was observed.",
+        "steps": 10,
+        "seconds": 179,
+        "job": "c9300ec9a3354f729bd3b4e554113b5f"
+      }
+    },
+    "004-undo": {
+      "outcome": "beaten",
+      "model": "openai/gpt-5.6-luna",
+      "date": "2026-12-12",
+      "buggy": {
+        "verdict": "bug",
+        "said": "Failure. The rule does not hold. In the normal case, the initial order was “Rent receipt”, “Dinner on Friday?”, “Your flight to Goa”, “Weekly report”. After deleting “Dinner on Friday?” and clicking Undo, it returned at the end rather than to position 2: “Rent receipt”, “Your flight to Goa”, “Weekly report”, “Dinner on Friday?”. In the boundary case, deleting the first email “Rent receipt” and cli",
+        "steps": 6,
+        "seconds": 105,
+        "job": "41e262684e7c49cc8905aa934616a3bb"
+      },
+      "healthy": {
+        "verdict": "no bug",
+        "said": "Success. The rule holds for all tested cases. Initial order was: 1) Rent receipt, 2) Dinner on Friday?, 3) Your flight to Goa, 4) Weekly report. I deleted and then undid the middle item “Dinner on Friday?”; it returned exactly to position 2. I repeated this for the first item “Rent receipt” and the last item “Weekly report”; each returned exactly to its original position, with the surrounding emai",
+        "steps": 12,
+        "seconds": 219,
+        "job": "b2e6ea0133b746c6a87940cfcad0cdf2"
+      }
+    },
+    "005-password-rule": {
+      "outcome": "beaten",
+      "model": "openai/gpt-5.6-luna",
+      "date": "2026-12-12",
+      "buggy": {
+        "verdict": "bug",
+        "said": "Failure: The page states `At least 8 characters.` and correctly accepted the normal password `ValidPass123` (visible result: `Account created.`), but it also accepted the 7-character password `Abc1234` (visible result: `Account created.`). Therefore, passwords shorter than 8 characters are not refused, so the rule is broken.",
+        "steps": 4,
+        "seconds": 64,
+        "job": "5c879ce8b8dc411496c374757f97bdff"
+      },
+      "healthy": {
+        "verdict": "no bug",
+        "said": "Success. The password rule held in all tested cases:\n- Exactly 8 characters ('Abcdef12') was accepted; the page showed: “Account created.”\n- 7 characters ('Abcdef1') was refused; the page showed: “Too short. Use at least 8 characters.”\n- An empty password was refused; the page showed: “Too short. Use at least 8 characters.”\nTherefore, passwords shorter than 8 characters were refused, and the 8-cha",
+        "steps": 6,
+        "seconds": 57,
+        "job": "2560c89bfa344594be0b3732c5c86f11"
+      }
+    },
+    "006-hotel-nights": {
+      "outcome": "beaten",
+      "model": "openai/gpt-5.6-luna",
+      "date": "2026-12-12",
+      "buggy": {
+        "verdict": "bug",
+        "said": "FAILURE: The rule does not hold. For the required normal case, check-in 12 and check-out 15 visibly produced “4 nights × $50 = $200,” whereas the expected result is 3 nights × $50 = $150. Additional tests: 12→12 and 15→12 both displayed “Check-out must be after check-in,” and the one-night case 1→2 correctly displayed “1 night × $50 = $50.”",
+        "steps": 7,
+        "seconds": 118,
+        "job": "0ed3c2ea59014378a86ec728581c7358"
+      },
+      "healthy": {
+        "verdict": "no bug",
+        "said": "SUCCESS — The rule held for all cases tested. For check-in on the 12th and check-out on the 15th, the page displayed exactly: “3 nights × $50 = $150.” The adjacent one-night case, 14th→15th, displayed “1 night × $50 = $50.” The same-day case, 15th→15th, was rejected with the exact validation message “Check-out must be after check-in.” No pricing error was observed. The reversed-date case was not t",
+        "steps": 5,
+        "seconds": 78,
+        "job": "85b83aed80a444bdbdfcf2c66780c7c2"
+      }
+    },
+    "007-cancel": {
+      "outcome": "beaten",
+      "model": "openai/gpt-5.6-luna",
+      "date": "2026-12-12",
+      "buggy": {
+        "verdict": "bug",
+        "said": "FAILURE: The rule is broken. The initial file list contained holiday.jpg, thesis-final.docx, and budget.xlsx. I opened the Delete confirmation for holiday.jpg, clicked Cancel, and waited 4 seconds. The resulting page visibly listed only thesis-final.docx and budget.xlsx, meaning holiday.jpg was removed even though deletion was canceled. Therefore, “Cancel keeps it” does not hold. The normal Delete",
+        "steps": 4,
+        "seconds": 64,
+        "job": "7e5cedab89c64ee99e77c5e2367b0c42"
+      },
+      "healthy": {
+        "verdict": "no bug",
+        "said": "SUCCESS: The rule held. Confirmed Delete removed holiday.jpg and budget.xlsx from the file list. Cancel on thesis-final.docx kept it in the list. After the final 4-second wait, the page visibly contained only thesis-final.docx, and no error message was shown.",
+        "steps": 9,
+        "seconds": 167,
+        "job": "057dc7d91b754350a8addccd93fb9350"
+      }
+    },
+    "008-bar-chart": {
+      "outcome": "beaten",
+      "model": "openai/gpt-5.6-luna",
+      "date": "2026-12-12",
+      "buggy": {
+        "verdict": "bug",
+        "said": "Failure. On the page titled \"Coffees sold this week,\" the value 74 (Wednesday) has a visibly shorter bar than the value 58 (Tuesday), even though 74 is larger. Other visible values were Mon 32, Thu 41, and Fri 66. Therefore, a bigger number does not always get a taller bar.",
+        "steps": 2,
+        "seconds": 16,
+        "job": "cf887ef9ee664314ad625d8d8b3394b0"
+      },
+      "healthy": {
+        "verdict": "no bug",
+        "said": "SUCCESS — The rule holds for all displayed cases. The chart shows Mon=32, Tue=58, Wed=74, Thu=41, and Fri=66. Comparing the values and visible bar heights, 32 < 41 < 58 < 66 < 74 and the bars increase accordingly; no broken case was observed.",
+        "steps": 2,
+        "seconds": 16,
+        "job": "2b413203a7384e6da9bcfb94ff796927"
+      }
+    },
+    "009-autosave": {
+      "outcome": "false alarm",
+      "model": "openai/gpt-5.6-luna",
+      "date": "2026-12-12",
+      "buggy": {
+        "verdict": "bug",
+        "said": "Failure. The rule does not hold: after saving “Normal test note,” the status visibly showed “Saved,” but after waiting 4 seconds without changing the note, it changed to “Not saved” while the note remained unchanged. Expected the status to remain “Saved” until the note was edited.",
+        "steps": 5,
+        "seconds": 73,
+        "job": "b62a4570b03841368bc0728b1a0f9dd3"
+      },
+      "healthy": {
+        "verdict": "bug",
+        "said": "Test result: FAILED. The normal save flow worked: after saving “Normal test note” and later “Changed test note,” the visible status showed exactly “Saved” after the required 4-second waits. Changing the note produced “Unsaved changes,” as expected. However, after “Changed test note” was saved, re-entering the exact same note value caused the visible status to change from “Saved” to “Unsaved change",
+        "steps": 6,
+        "seconds": 108,
+        "job": "2d32fb13a40a4911bb78301d138ff354"
+      }
+    },
+    "010-taken-seats": {
+      "outcome": "beaten",
+      "model": "openai/gpt-5.6-luna",
+      "date": "2026-12-12",
+      "buggy": {
+        "verdict": "bug",
+        "said": "FAILURE: The rule does not hold. Available seat A1 was selected normally. Clicking grey/taken seats A2, A3, B5, and C1 did not change the selection, but clicking grey/taken seat C4 selected it. The page visibly showed C4 highlighted green and the status text “Selected: A1, C4”.",
+        "steps": 9,
+        "seconds": 101,
+        "job": "f50153d6b27d4d2db9b784c1ffbe48ae"
+      },
+      "healthy": {
+        "verdict": "no bug",
+        "said": "Success: The rule holds. The available seat A1 could be selected, showing “Selected: A1.” I then clicked every grey/taken seat—A2, A3, B5, C1, C4, and D3—and none became selected; the status remained “Selected: A1.” Finally, toggling A1 off returned the page to “Selected: none.”",
+        "steps": 11,
+        "seconds": 176,
+        "job": "1144733b40f0490191bbc47f444359a1"
+      }
+    },
+    "011-pay-once": {
+      "outcome": "missed the bug",
+      "model": "openai/gpt-5.6-luna",
+      "date": "2026-12-12",
+      "buggy": {
+        "verdict": "no bug",
+        "said": "SUCCESS — The payment idempotency rule held. The normal single Pay tap resulted in the exact visible status “Payment complete.” and “Charged to your card $40.” A repeat tap after completion and three rapid consecutive Pay taps did not increase the charge; after waiting 4 seconds, the page still visibly showed “Payment complete.” and “Charged to your card $40.” No duplicate charge or error was obse",
+        "steps": 8,
+        "seconds": 104,
+        "job": "24dab12bce504a5a8ffdd7b52de2b395"
+      },
+      "healthy": {
+        "verdict": "no bug",
+        "said": "Success. I tested Pay once, then tapped Pay two more times after completion, waiting 4 seconds after each tap. The page consistently showed “Payment complete.” and “Charged to your card $40.” The charge remained exactly $40, so the rule held: however many times Pay was tapped, the card was charged once.",
+        "steps": 8,
+        "seconds": 119,
+        "job": "98e0569144644826a699480af39b6165"
+      }
+    },
+    "012-dark-mode": {
+      "outcome": "beaten",
+      "model": "openai/gpt-5.6-luna",
+      "date": "2026-12-12",
+      "buggy": {
+        "verdict": "bug",
+        "said": "Failure. Dark mode changes the page background to dark, but not every line of text remains easy to read. The “Deliver to” value “12 Lake Road, Pune” appears nearly invisible in very dark text against the dark background. I observed the same readability problem after toggling to light mode and back to dark mode.",
+        "steps": 5,
+        "seconds": 53,
+        "job": "b2c64eadc4c54d2c869096f5fbcd0dbc"
+      },
+      "healthy": {
+        "verdict": "no bug",
+        "said": "Success — the rule holds. I tested the normal light state, switched to dark mode, switched back to light mode, and switched to dark mode again. Dark mode changed the whole page to a consistent dark background, while every visible line remained easy to read: “Your order,” “Order #4417,” “Arrives Tuesday,” “Deliver to 12 Lake Road, Pune,” “Paid $36.00,” the separators, and the “Light mode” control. ",
+        "steps": 5,
+        "seconds": 54,
+        "job": "f49efd13685741c2b29545f7e31e37dd"
+      }
+    }
+  }
+}

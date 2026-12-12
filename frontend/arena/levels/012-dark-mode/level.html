@@ -1,0 +1,16 @@
+<h1>Your order</h1>
+<div class="line"><span>Order</span><span>#4417</span></div>
+<div class="line"><span>Arrives</span><span>Tuesday</span></div>
+<div class="line"><span>Deliver to</span><span id="addr">12 Lake Road, Pune</span></div>
+<div class="line"><span>Paid</span><span>$36.00</span></div>
+<div class="row"><button class="plain" id="mode">Dark mode</button></div>
+<script>
+  let dark = false;
+  mode.onclick = () => {
+    dark = !dark;
+    document.body.style.background = dark ? "#16150f" : "#fff";
+    document.body.style.color = dark ? "#f3f0e8" : "#1c1b19";
+    addr.style.color = dark && __BUG__ ? "#211f18" : "";
+    mode.textContent = dark ? "Light mode" : "Dark mode";
+  };
+</script>

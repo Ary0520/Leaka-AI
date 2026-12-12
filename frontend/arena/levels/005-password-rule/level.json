@@ -1,0 +1,7 @@
+{
+  "title": "Password rule",
+  "rule": "A password needs at least 8 characters. Anything shorter is refused.",
+  "bug": "7 characters is accepted.",
+  "kind": "edge case",
+  "author": "Ary0520"
+}

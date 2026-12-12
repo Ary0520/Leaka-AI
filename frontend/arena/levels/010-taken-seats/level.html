@@ -1,0 +1,20 @@
+<h1>Pick your seats</h1>
+<div id="grid" style="display:grid;grid-template-columns:repeat(5,48px);gap:8px"></div>
+<p id="out" role="status">Selected: none</p>
+<script>
+  const taken = ["A2", "A3", "B5", "C1", "C4", "D3"], mine = new Set();
+  for (const r of "ABCD") for (let i = 1; i < 6; i++) {
+    const id = r + i, b = document.createElement("button"), gone = taken.includes(id);
+    b.textContent = id; b.className = "plain"; b.style.padding = "8px 0";
+    b.setAttribute("aria-label", `Seat ${id}${gone ? " (taken)" : ""}`);
+    if (gone) { b.style.background = "#d5d2ca"; b.style.color = "#6b6860"; }
+    b.onclick = () => {
+      if (gone && !(__BUG__ && id === "C4")) return;
+      mine.has(id) ? mine.delete(id) : mine.add(id);
+      b.style.background = mine.has(id) ? "#17693a" : gone ? "#d5d2ca" : "#fff";
+      b.style.color = mine.has(id) ? "#fff" : "#1c1b19";
+      out.textContent = "Selected: " + ([...mine].join(", ") || "none");
+    };
+    grid.append(b);
+  }
+</script>

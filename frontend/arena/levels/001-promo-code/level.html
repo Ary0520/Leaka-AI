@@ -1,0 +1,16 @@
+<h1>Checkout</h1>
+<div class="line"><span>Desk lamp</span><span>$80.00</span></div>
+<div class="row"><input id="code" aria-label="Promo code" placeholder="Promo code"><button id="apply">Apply</button></div>
+<p id="msg" class="ok" role="status"></p>
+<div class="line"><strong>Total</strong><strong id="total">$80.00</strong></div>
+<script>
+  let total = 80, used = false;
+  apply.onclick = () => {
+    if (code.value.trim().toUpperCase() !== "SAVE10") { msg.textContent = "That code isn't valid."; return; }
+    if (used && !__BUG__) { msg.textContent = "SAVE10 is already applied."; return; }
+    used = true;
+    total = total * 0.9;
+    msg.textContent = "SAVE10 applied: 10% off.";
+    document.getElementById("total").textContent = "$" + total.toFixed(2);
+  };
+</script>

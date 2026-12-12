@@ -1,0 +1,7 @@
+{
+  "title": "Are you sure?",
+  "rule": "Delete removes the file. Cancel keeps it.",
+  "bug": "Cancel deletes the file as well.",
+  "kind": "state",
+  "author": "Ary0520"
+}
