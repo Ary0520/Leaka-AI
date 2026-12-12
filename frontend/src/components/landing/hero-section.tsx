@@ -134,8 +134,8 @@ export function HeroSection() {
               className="h-14 px-8 text-base rounded-full border-foreground/20 hover:bg-foreground/5"
               asChild
             >
-              <a href="/play">
-                Try to beat it
+              <a href="#how-it-works">
+                How it works
               </a>
             </Button>
           </div>

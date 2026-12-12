@@ -6,7 +6,7 @@
 Describe a test in plain English. An agent logs into your app, clicks through it like a user,
 and reports back with screenshots to Slack, Jira or Linear.
 
-[Website](https://www.leaka.live) · [Play Bug or Not?](https://www.leaka.live/play) · [Report a bug](https://github.com/Ary0520/Leaka-AI/issues/new?template=bug_report.yml) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Website](https://www.leaka.live) · [Report a bug](https://github.com/Ary0520/Leaka-AI/issues/new?template=bug_report.yml) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 ![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)
 ![Status: alpha](https://img.shields.io/badge/status-alpha-orange)
@@ -15,15 +15,6 @@ and reports back with screenshots to Slack, Jira or Linear.
 
 > **Status: alpha.** Leaka works end to end, but it is young. Expect rough edges and breaking changes,
 > and point it at **staging with a test account**, never production or a real admin login.
-
-## Can you fool it?
-
-**[Bug or Not?](https://www.leaka.live/play)** is a game: tiny apps, one rule each, and some of them are broken. Find
-the bugs in 45 seconds a round and see if you beat Leaka, which has played every level for real.
-
-Then **[write a level that fools it](frontend/arena/README.md)**. It's one small HTML file, and you need no API key or
-setup. If Leaka misses your bug, your name goes on the board. Every run, including the ones Leaka got wrong, is in
-[`results.json`](frontend/arena/results.json).
 
 ## What it does
 

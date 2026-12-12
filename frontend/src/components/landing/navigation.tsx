@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Menu, X } from "lucide-react";
 
 const navLinks = [
-  { name: "Bug or Not?", href: "/play" },
   { name: "Features", href: "#features" },
   { name: "How it works", href: "#how-it-works" },
   { name: "Security", href: "#security" },

@@ -34,7 +34,6 @@ Humans: see [CONTRIBUTING.md](CONTRIBUTING.md).
 | `frontend/src/components/intelligence/` | App graph, coverage, memory, PR intelligence tabs |
 | `frontend/src/components/landing/` | Public landing page |
 | `frontend/src/lib/api.ts` | Typed API client; every backend call goes through `request()` |
-| `frontend/arena/`, `frontend/src/app/play/` | The "Bug or Not?" game: levels, the runner that scores Leaka on them (`arena.py`), and the page at `/play` |
 | `extension/` | Chrome MV3 extension: session sync and flow recorder |
 
 ## Commands

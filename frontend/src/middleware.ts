@@ -3,11 +3,6 @@ import { createServerClient } from "@supabase/ssr";
 import { getAuthMode } from "@/lib/auth-mode";
 
 export async function middleware(request: NextRequest) {
-  // The public game needs no account, so it skips auth (and the Supabase round trip).
-  if (request.nextUrl.pathname === "/play" || request.nextUrl.pathname.startsWith("/play/")) {
-    return NextResponse.next({ request });
-  }
-
   // Single-user local mode: no Supabase, no login. The sign-in page just forwards on.
   if (getAuthMode() === "local") {
     if (request.nextUrl.pathname === "/login") {

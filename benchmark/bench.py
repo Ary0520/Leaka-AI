@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Bug or Not arena: check, preview and score levels. Standard library only.
+"""Leaka benchmark: check, preview and score the test pages. Standard library only.
 
-  python arena.py check            validate every level (CI runs this)
-  python arena.py serve            preview levels at http://localhost:8099
-  python arena.py run [LEVEL ...]  send Leaka at the levels and update results.json
+  python bench.py check            validate every level (CI runs this)
+  python bench.py serve            preview levels at http://localhost:8099
+  python bench.py run [LEVEL ...]  send Leaka at the levels and update results.json
 
 `run` needs Leaka running locally (docker compose up). Each level is played twice, once
 with the bug and once without, at addresses that don't say which is which. Leaka beats a
@@ -128,7 +128,7 @@ def play(args, slug: str, bug: bool) -> dict:
     Handler.pages[key] = (slug, bug)
     rule, url = meta(slug)["rule"], f"{args.page_host}/{key}"
     job = api(args.api, "POST", "/api/tests/run", {
-        "name": f"Bug or Not: {meta(slug)['title']}",
+        "name": f"Benchmark: {meta(slug)['title']}",
         "target_url": url,
         "max_steps": args.max_steps,
         # Same words for both copies. Nothing here says whether a bug is present.

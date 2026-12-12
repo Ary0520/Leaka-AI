@@ -5,8 +5,6 @@ your contribution easy to review and merge.
 
 ## Before you start
 
-- **New here?** [Write a Bug or Not? level](frontend/arena/README.md): one small HTML file with a bug that fools the
-  AI. No API key, no setup, and no issue needed first.
 - **Small fixes** (typos, docs, an obvious bug with a test): open a pull request directly.
 - **Anything bigger** (a feature, a new integration, a refactor, a dependency change): **open an issue first**
   and wait for a maintainer to agree on the approach. Unrequested large PRs are usually closed, however good they are.
