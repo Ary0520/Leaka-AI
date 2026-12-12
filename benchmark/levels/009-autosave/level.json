@@ -1,0 +1,7 @@
+{
+  "title": "Autosave",
+  "rule": "Once the status says Saved, it keeps saying Saved until you change the note.",
+  "bug": "A few seconds after “Saved”, it quietly changes to “Not saved”.",
+  "kind": "timing",
+  "author": "Ary0520"
+}

@@ -106,7 +106,7 @@ A browser automated test has failed. I will provide you with the forensic eviden
 Your job is to categorize the failure into EXACTLY ONE of the following categories, and provide a 1-2 sentence explanation.
 
 Categories:
-1. PRODUCT_BUG: The application threw a visible error, a network API returned a 500/400 error, or a Javascript exception occurred that blocked execution.
+1. PRODUCT_BUG: The application behaved wrongly: it showed a wrong value, order or state compared with what the test expects (even with no errors at all), threw a visible error, returned a 500/400 from an API, or hit a Javascript exception that blocked execution.
 2. ENVIRONMENT_TIMEOUT: The environment was too slow, a page took too long to load, or a 503/504 gateway timeout occurred.
 3. FLAKY_SELECTOR: The test failed because an expected DOM element was not found (and self-healing failed), but there are no underlying network/JS errors indicating a product crash.
 4. UNKNOWN: If none of the above cleanly apply.
@@ -122,7 +122,7 @@ Console Logs (last 2000 chars):
 {console_summary}
 ----------------
 
-Evaluate the evidence carefully. If there is a 500 network error, it's a PRODUCT_BUG. If a button is just missing with no errors, it's a FLAKY_SELECTOR.
+Evaluate the evidence carefully. If there is a 500 network error, it's a PRODUCT_BUG. If the agent reached the page and saw a wrong result (for example a total of $110 where $90 was expected), it's a PRODUCT_BUG. If a button is just missing with no errors, it's a FLAKY_SELECTOR.
 
 Return the result as a JSON object with EXACTLY the keys "category" and "explanation".
 Example format:

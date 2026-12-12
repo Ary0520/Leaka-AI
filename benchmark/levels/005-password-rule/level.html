@@ -1,0 +1,11 @@
+<h1>Create your account</h1>
+<div class="row"><input id="pw" aria-label="New password" placeholder="New password"><button id="go">Create account</button></div>
+<p class="muted">At least 8 characters.</p>
+<p id="msg" role="status"></p>
+<script>
+  go.onclick = () => {
+    const ok = pw.value.length >= (__BUG__ ? 7 : 8);
+    msg.className = ok ? "ok" : "bad";
+    msg.textContent = ok ? "Account created." : "Too short. Use at least 8 characters.";
+  };
+</script>

@@ -75,11 +75,12 @@ def seed_sample_app(db: Session, owner_id: str) -> dict[str, Any]:
             "The order 'Test widget' with quantity 2 is listed on the dashboard.",
         ),
         (
+            # Fails on purpose: the demo app has a bug (see demo-app/app.py). The prompt must
+            # not say so, or the agent would be repeating the answer instead of finding it.
             "Checkout: promo code SAVE10 takes $10 off",
             f"Open {url}/login and sign in with the environment credentials. Go to Checkout. "
             "The Pro plan costs $100.00. Enter the promo code SAVE10 and click Apply. "
-            "Verify the total is $90.00. Do not place the order. (This test fails on purpose: "
-            "the demo app has a bug that makes the total $110.00.)",
+            "Verify the total is $90.00. Do not place the order.",
             "After applying SAVE10 the total shown is $90.00.",
         ),
     ]

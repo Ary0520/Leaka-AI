@@ -1,9 +1,8 @@
 name: Build and Push to ACR
 
+# Manual only: nothing is deployed from this registry at the moment, and a failed push
+# marked every commit on main as broken.
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 jobs:

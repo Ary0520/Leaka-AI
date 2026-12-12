@@ -1,0 +1,7 @@
+{
+  "title": "Hotel nights",
+  "rule": "You pay $50 for each night you sleep there. In on the 12th and out on the 15th is 3 nights.",
+  "bug": "On longer stays it counts the check-out day as a night too.",
+  "kind": "edge case",
+  "author": "Ary0520"
+}

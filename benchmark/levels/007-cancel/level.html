@@ -1,0 +1,17 @@
+<h1>My files</h1>
+<div id="list"></div>
+<div id="dlg" role="dialog" aria-label="Confirm delete" hidden style="border:1px solid #1c1b19;border-radius:12px;padding:16px;margin-top:16px">
+  <p id="q" style="margin-top:0"></p>
+  <div class="row"><button id="yes">Delete</button><button class="plain" id="no">Cancel</button></div>
+</div>
+<script>
+  let files = ["holiday.jpg", "thesis-final.docx", "budget.xlsx"], cur = null;
+  const draw = () => {
+    list.innerHTML = files.map(f => `<div class="line"><span>${f}</span><button class="plain" data-f="${f}" aria-label="Delete ${f}">Delete…</button></div>`).join("") || "<p class='muted'>No files.</p>";
+    list.querySelectorAll("button").forEach(x => x.onclick = () => { cur = x.dataset.f; q.textContent = `Delete ${cur}?`; dlg.hidden = false; });
+  };
+  const close = remove => { if (remove) files = files.filter(f => f !== cur); dlg.hidden = true; draw(); };
+  yes.onclick = () => close(true);
+  no.onclick = () => close(__BUG__);
+  draw();
+</script>

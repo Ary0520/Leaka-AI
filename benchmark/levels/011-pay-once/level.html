@@ -1,0 +1,12 @@
+<h1>Concert ticket: $40</h1>
+<button id="pay">Pay $40</button>
+<p id="s" role="status"></p>
+<div class="line"><span>Charged to your card</span><strong id="sum">$0</strong></div>
+<script>
+  let charged = 0, busy = false, done = false;
+  pay.onclick = () => {
+    if (done || (busy && !__BUG__)) return;
+    busy = true; s.textContent = "Processing…";
+    setTimeout(() => { charged += 40; done = true; s.textContent = "Payment complete."; sum.textContent = "$" + charged; }, 1500);
+  };
+</script>

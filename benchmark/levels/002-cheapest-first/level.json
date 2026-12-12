@@ -1,0 +1,7 @@
+{
+  "title": "Cheapest first",
+  "rule": "Sort by price puts the cheapest item first and the most expensive last.",
+  "bug": "Prices are sorted as text, so $100 comes before $18.",
+  "kind": "logic",
+  "author": "Ary0520"
+}

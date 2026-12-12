@@ -1,0 +1,13 @@
+<h1>Quick note</h1>
+<div class="row"><input id="t" aria-label="Note" placeholder="Type a note"><button id="save" disabled>Save</button></div>
+<p id="s" class="muted" role="status">No changes yet.</p>
+<script>
+  let timer;
+  const say = (text, cls) => { s.className = cls; s.textContent = text; };
+  t.oninput = () => { clearTimeout(timer); save.disabled = !t.value.trim(); say("Unsaved changes", "muted"); };
+  save.onclick = () => {
+    save.disabled = true;
+    say("Saved", "ok");
+    if (__BUG__) timer = setTimeout(() => say("Not saved", "muted"), 6000);
+  };
+</script>

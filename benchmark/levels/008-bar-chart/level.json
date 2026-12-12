@@ -1,0 +1,7 @@
+{
+  "title": "Bar chart",
+  "rule": "A bigger number always gets a taller bar.",
+  "bug": "Wednesday sold the most, but its bar is shorter than Tuesday's.",
+  "kind": "visual",
+  "author": "Ary0520"
+}

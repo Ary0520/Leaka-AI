@@ -1,0 +1,7 @@
+{
+  "title": "Split the bill",
+  "rule": "However you split it, the shares add up to exactly the full bill.",
+  "bug": "Splitting $100 three ways gives 3 × $33.33. One cent goes missing.",
+  "kind": "logic",
+  "author": "Ary0520"
+}

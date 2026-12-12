@@ -1,0 +1,17 @@
+<h1>Split the bill</h1>
+<p>Bill: <strong>$100.00</strong></p>
+<div class="row"><button class="plain" id="less" aria-label="Fewer people">−</button><span><strong id="n">2</strong> people</span><button class="plain" id="more" aria-label="More people">+</button></div>
+<div id="shares"></div>
+<script>
+  let people = 2;
+  const draw = () => {
+    n.textContent = people;
+    less.disabled = people === 1; more.disabled = people === 6;
+    const each = Math.floor(10000 / people), extra = 10000 - each * people;
+    shares.innerHTML = Array.from({ length: people }, (_, i) =>
+      `<div class="line"><span>Person ${i + 1}</span><span>$${((each + (!__BUG__ && i < extra ? 1 : 0)) / 100).toFixed(2)}</span></div>`).join("");
+  };
+  less.onclick = () => { people = Math.max(1, people - 1); draw(); };
+  more.onclick = () => { people = Math.min(6, people + 1); draw(); };
+  draw();
+</script>

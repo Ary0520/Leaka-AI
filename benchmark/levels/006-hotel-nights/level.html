@@ -1,0 +1,12 @@
+<h1>Seaview Hotel: March</h1>
+<div class="row"><label>Check in <input id="a" type="number" min="1" max="30" value="3"></label><label>Check out <input id="b" type="number" min="2" max="31" value="4"></label></div>
+<button id="go">Show price</button>
+<p id="out" role="status"></p>
+<script>
+  go.onclick = () => {
+    const nights = b.value - a.value;
+    if (nights < 1) { out.textContent = "Check-out must be after check-in."; return; }
+    const billed = __BUG__ && nights > 1 ? nights + 1 : nights;
+    out.innerHTML = `${billed} night${billed > 1 ? "s" : ""} × $50 = <strong>$${billed * 50}</strong>`;
+  };
+</script>

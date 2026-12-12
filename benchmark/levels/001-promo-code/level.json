@@ -1,0 +1,7 @@
+{
+  "title": "Promo code",
+  "rule": "The code SAVE10 takes 10% off the order, once.",
+  "bug": "Applying the code again takes another 10% off, every time.",
+  "kind": "logic",
+  "author": "Ary0520"
+}

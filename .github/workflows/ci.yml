@@ -49,6 +49,15 @@ jobs:
           LLM_PROVIDER: ollama
         run: pytest
 
+  benchmark:
+    name: Benchmark pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      # Standard library only. Validates levels; it does not run any AI.
+      - run: python3 benchmark/bench.py check
+
   frontend:
     name: Frontend typecheck and build
     runs-on: ubuntu-latest
