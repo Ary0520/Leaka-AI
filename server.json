@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Ary0520/leaka",
+  "title": "Leaka",
+  "description": "Uses your web app in a real browser like a person would. Reports only bugs it can reproduce twice.",
+  "version": "0.1.0",
+  "websiteUrl": "https://www.leaka.live",
+  "repository": { "url": "https://github.com/Ary0520/Leaka-AI", "source": "github" },
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "leaka",
+      "version": "0.1.0",
+      "transport": { "type": "stdio" },
+      "packageArguments": [{ "type": "positional", "value": "mcp" }]
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "name": "leaka",
+  "version": "0.1.0",
+  "description": "Point it at your web app. It uses the app like a person would and reports the bugs it can reproduce.",
+  "mcpName": "io.github.Ary0520/leaka",
+  "type": "module",
+  "bin": {
+    "leaka": "cli/leaka.mjs"
+  },
+  "files": [
+    "cli",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.17"
+  },
+  "scripts": {
+    "test": "node --test cli/leaka.test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ary0520/Leaka-AI.git"
+  },
+  "homepage": "https://www.leaka.live",
+  "bugs": "https://github.com/Ary0520/Leaka-AI/issues",
+  "keywords": [
+    "testing",
+    "qa",
+    "e2e",
+    "ai",
+    "agent",
+    "claude-code",
+    "playwright",
+    "bugs",
+    "browser",
+    "mcp"
+  ],
+  "license": "AGPL-3.0-only"
+}

@@ -1,0 +1,89 @@
+name: Leaka AI bug hunter
+description: Uses your preview app like a person would and comments on the pull request with the bugs it can reproduce.
+author: Ary0520
+branding:
+  icon: search
+  color: orange
+
+inputs:
+  url:
+    description: The app to test, usually the preview deployment for this pull request
+    required: true
+  focus:
+    description: What to test. Defaults to the pull request's title
+    required: false
+  login:
+    description: "A test account, as user:password. Pass it from a secret"
+    required: false
+  steps:
+    description: How long to look, in browser actions
+    default: "60"
+  engine:
+    description: "openrouter, anthropic or openai. Defaults to whichever key is set in env"
+    required: false
+  model:
+    description: A specific model
+    required: false
+  fail-on-bugs:
+    description: "true to fail the check when bugs are found"
+    default: "false"
+  comment:
+    description: "false to skip the pull request comment"
+    default: "true"
+  github-token:
+    description: Used to write the comment
+    default: ${{ github.token }}
+
+outputs:
+  bugs:
+    description: How many bugs were reproduced
+    value: ${{ steps.run.outputs.bugs }}
+
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      # Inputs go through the environment, never into the script text.
+      env:
+        IN_URL: ${{ inputs.url }}
+        IN_FOCUS: ${{ inputs.focus || github.event.pull_request.title }}
+        IN_STEPS: ${{ inputs.steps }}
+        IN_ENGINE: ${{ inputs.engine }}
+        IN_MODEL: ${{ inputs.model }}
+        LEAKA_LOGIN: ${{ inputs.login }}
+        OUT: ${{ runner.temp }}/leaka-report
+      run: |
+        args=("$IN_URL" --steps "$IN_STEPS" --out "$OUT" --no-sandbox)
+        [ -n "$IN_FOCUS" ] && args+=(--focus "$IN_FOCUS")
+        [ -n "$IN_ENGINE" ] && args+=(--engine "$IN_ENGINE")
+        [ -n "$IN_MODEL" ] && args+=(--model "$IN_MODEL")
+        node "$GITHUB_ACTION_PATH/cli/leaka.mjs" "${args[@]}"
+        echo "bugs=$(node -p 'require(process.env.OUT + "/report.json").bugs.length')" >> "$GITHUB_OUTPUT"
+        cat "$OUT/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+    - id: upload
+      uses: actions/upload-artifact@v4
+      with:
+        name: leaka-report-${{ github.run_attempt }}-${{ github.job }}
+        path: |
+          ${{ runner.temp }}/leaka-report/report.*
+          ${{ runner.temp }}/leaka-report/*.png
+
+    - if: inputs.comment == 'true' && github.event.pull_request.number
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR: ${{ github.event.pull_request.number }}
+        REPORT: ${{ steps.upload.outputs.artifact-url }}
+        OUT: ${{ runner.temp }}/leaka-report
+      run: |
+        { echo '<!-- leaka -->'; cat "$OUT/report.md"; echo "[Full report with screenshots]($REPORT)"; } > "$OUT/comment.md"
+        # One comment per pull request, updated in place.
+        old=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate --jq '.[] | select(.user.type == "Bot" and (.body | startswith("<!-- leaka -->"))) | .id' | head -n 1)
+        if [ -n "$old" ]; then gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$old" -F body=@"$OUT/comment.md" --silent
+        else gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@"$OUT/comment.md" --silent; fi
+
+    - if: inputs.fail-on-bugs == 'true' && steps.run.outputs.bugs != '0'
+      shell: bash
+      run: echo "::error::Leaka reproduced bugs. See the report."; exit 1

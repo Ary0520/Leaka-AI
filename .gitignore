@@ -60,4 +60,9 @@ InspirationLandingPage/
 
 # Claude Code local state (worktrees, personal settings)
 .claude/worktrees/
+
+# Leaka reports
+.leaka/
+leaka-report/
+
 .claude/settings.local.json

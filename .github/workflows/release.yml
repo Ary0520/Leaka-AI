@@ -1,0 +1,37 @@
+name: Release
+
+# Publishing a GitHub release puts the same version on npm and in the MCP registry.
+# npm: needs this workflow set up once as a trusted publisher for the "leaka" package.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+      - name: The tag, package.json and server.json must agree
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          v=$(node -p 'require("./package.json").version')
+          test "$TAG" = "v$v"
+          test "$(node -p 'const s=require("./server.json"); [s.version, s.packages[0].version].every(x => x === s.version) && s.version')" = "$v"
+      - run: npm test
+      - name: npm
+        run: npm view "leaka@$(node -p 'require("./package.json").version')" version 2>/dev/null | grep . || npm publish --access public
+      - name: MCP registry
+        run: |
+          curl -fsSL https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz | tar xz mcp-publisher
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish
