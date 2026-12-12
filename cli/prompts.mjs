@@ -20,6 +20,7 @@ export const HUNT_SCHEMA = {
   properties: {
     bugs: { type: "array", items: bug },
     covered: { type: "array", items: { type: "string" }, description: "Each thing you tried that worked, a few words each" },
+    account: { type: "string", description: "If you created an account: every detail needed to sign in to it again (email, username, password). Otherwise leave out" },
   },
 };
 
@@ -61,9 +62,9 @@ Each bug is replayed later by someone who only has your steps. If they can't see
 
 You have about ${o.steps} browser actions. Finish with your findings before you run out.`;
 
-export const checkPrompt = (o, b, n) => `A tester claims the bug below exists. Assume they may be wrong. Follow their steps exactly in a fresh browser and report what you see.
+export const checkPrompt = (o, b, n, account) => `A tester claims the bug below exists. Assume they may be wrong. Follow their steps exactly in a fresh browser and report what you see.
 ${ground(o)}
-
+${account ? `The tester already created an account. If signing up isn't possible any more, use it: ${account}\n` : ""}
 Claim: ${b.title}
 Steps:
 ${b.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}

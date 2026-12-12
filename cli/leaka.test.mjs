@@ -39,6 +39,12 @@ test("the password never reaches a prompt or the browser's command line", () => 
   assert.ok(!seen.includes("hunter2") && !seen.includes("me@x.test"));
 });
 
+test("a replay is told how to sign in to the account the first run created", () => {
+  const o = options(["localhost"], {});
+  assert.ok(checkPrompt(o, bug, 1, "tester / made-up-pass").includes("made-up-pass"));
+  assert.ok(!checkPrompt(o, bug, 1).includes("already created an account"));
+});
+
 test("reports escape what came from the page", () => {
   assert.ok(!html(report(), "/nowhere").includes("<b>wrong"));
   const md = markdown(report());

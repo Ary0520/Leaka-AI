@@ -97,7 +97,7 @@ async function main() {
         console.log(`  ${bold(b.title)}`);
         let r;
         try {
-          r = await run(engine, o, checkPrompt(o, b, n), CHECK_SCHEMA, step("  "));
+          r = await run(engine, o, checkPrompt(o, b, n, hunt.data.account), CHECK_SCHEMA, step("  "));
           cost += r.cost;
         } catch (e) {
           r = { data: { verdict: "could_not_check", observed: e.message } };
