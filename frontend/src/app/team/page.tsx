@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Users, Mail, Loader2, UserPlus, Shield } from "lucide-react";
+import { Users, Mail, UserPlus, Shield } from "lucide-react";
 import { useState } from "react";
 import { toast } from "@/components/ui/use-toast";
 
@@ -13,23 +13,12 @@ export default function TeamPage() {
   const { activeWorkspaceId } = useWorkspace();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("EDITOR");
-  const [isInviting, setIsInviting] = useState(false);
 
   const displayWorkspaceId = activeWorkspaceId === "personal" || !activeWorkspaceId ? "Personal (None)" : activeWorkspaceId;
 
-  const handleInvite = async () => {
-    if (!email.trim()) return;
-    setIsInviting(true);
-    try {
-      // In a real implementation, this would POST /api/workspaces/{id}/invite
-      await new Promise(r => setTimeout(r, 1000));
-      toast({ title: "Invitation Sent", description: `An invite was sent to ${email}` });
-      setEmail("");
-    } catch (e: any) {
-      toast({ title: "Failed to invite", description: e.message, variant: "destructive" });
-    } finally {
-      setIsInviting(false);
-    }
+  // There is no invite endpoint yet, so say so instead of pretending to send one.
+  const handleInvite = () => {
+    toast({ title: "Invites aren't available yet", description: "Nothing was sent. Team invites are still being built." });
   };
 
   if (activeWorkspaceId === "personal") {
@@ -108,8 +97,8 @@ export default function TeamPage() {
                 </SelectContent>
               </Select>
             </div>
-            <Button className="w-full mt-2" onClick={handleInvite} disabled={!email || isInviting}>
-              {isInviting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Mail className="w-4 h-4 mr-2" />}
+            <Button className="w-full mt-2" onClick={handleInvite} disabled={!email}>
+              <Mail className="w-4 h-4 mr-2" />
               Send Invitation
             </Button>
           </CardContent>

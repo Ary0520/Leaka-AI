@@ -1,4 +1,5 @@
 import { MetadataRoute } from 'next'
+import { TOOLS } from './alternatives/tools'
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
@@ -8,6 +9,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'weekly',
       priority: 1,
     },
+    ...['', ...TOOLS.map((t) => `/${t.slug}`)].map((path) => ({
+      url: `https://www.leaka.live/alternatives${path}`,
+      lastModified: new Date(),
+      changeFrequency: 'monthly' as const,
+      priority: 0.9,
+    })),
     {
       url: 'https://www.leaka.live/login',
       lastModified: new Date(),

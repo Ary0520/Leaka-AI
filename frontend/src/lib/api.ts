@@ -181,6 +181,8 @@ export interface TestCaseCreate {
   success_criteria?: string | null;
   target_url?: string | null;
   suite_id?: number | null;
+  environment_id?: number | null;
+  fixture_id?: number | null;
   assertions?: Assertion[] | null;
   // Optional authoritative coverage linkage: when a test is generated from a
   // graph node, pass both so the backend records a CoverageLink (R4.3).

@@ -64,7 +64,7 @@ export function HeroSection() {
         >
           <span className="inline-flex items-center gap-3 text-sm font-mono text-muted-foreground">
             <span className="w-8 h-px bg-foreground/30" />
-            Open-source AI QA agent
+            A free, open-source alternative to paid AI testing platforms
           </span>
         </div>
         
@@ -134,13 +134,21 @@ export function HeroSection() {
               className="h-14 px-8 text-base rounded-full border-foreground/20 hover:bg-foreground/5"
               asChild
             >
-              <a href="#how-it-works">
-                How it works
+              <a href="/alternatives">
+                Compare it
               </a>
             </Button>
           </div>
         </div>
-        
+
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/dashboard.png"
+          alt="Leaka's map of an app, warning that the login page is high risk and has no test"
+          width={1440}
+          height={900}
+          className="mt-20 w-full h-auto rounded-xl border border-foreground/15 shadow-2xl"
+        />
       </div>
       
       

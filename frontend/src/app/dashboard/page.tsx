@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Sparkles, ArrowRight, Zap, CheckCircle2, XCircle, Activity, ShieldAlert, Bug, RefreshCcw } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import { cn } from "@/lib/utils";
+import { ReliabilityChart } from "@/components/reliability-chart";
 
 function StatCard({
   label,
@@ -196,12 +197,10 @@ export default function DashboardPage() {
         <Card className="border shadow-sm">
           <CardHeader>
             <CardTitle className="text-base font-medium">Pipeline Reliability</CardTitle>
-            <CardDescription>Flaky tests over time (mocked for now)</CardDescription>
+            <CardDescription>Runs per day over the last two weeks</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="text-sm text-muted-foreground py-10 text-center">
-              Insufficient historical data to render reliability chart.
-            </div>
+            <ReliabilityChart workspaceId={activeWorkspaceId} />
           </CardContent>
         </Card>
       </div>
