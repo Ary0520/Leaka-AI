@@ -58,6 +58,17 @@ jobs:
       # Standard library only. Validates levels; it does not run any AI.
       - run: python3 benchmark/bench.py check
 
+  cli:
+    name: CLI tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm test
+
   frontend:
     name: Frontend typecheck and build
     runs-on: ubuntu-latest

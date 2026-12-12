@@ -8,9 +8,10 @@ DELIBERATE BUG: applying the promo code SAVE10 on /checkout ADDS $10 instead of
 taking $10 off, so the total shows $110.00 instead of $90.00. That is the failure
 Leaka's example test "Checkout: promo code SAVE10 takes $10 off" should catch.
 
-State lives in memory and resets when the container restarts. Not for real use.
+Each sign-in gets its own orders and cart, kept in memory. Not for real use.
 """
 
+import secrets
 from html import escape
 
 from fastapi import FastAPI, Form, Request
@@ -22,12 +23,23 @@ PRICE = 100.00
 
 app = FastAPI(title="Leaka demo app", docs_url=None, redoc_url=None)
 
-ORDERS: list[dict] = [
-    {"id": 1001, "item": "Starter plan", "qty": 1},
-    {"id": 1002, "item": "Extra seat", "qty": 3},
-    {"id": 1003, "item": "Support add-on", "qty": 1},
-]
-CHECKOUT = {"promo": None, "total": PRICE, "placed": False}
+SESSIONS: dict[str, dict] = {}
+MAX_SESSIONS = 500
+
+
+def new_session() -> str:
+    while len(SESSIONS) >= MAX_SESSIONS:
+        SESSIONS.pop(next(iter(SESSIONS)))  # oldest first
+    sid = secrets.token_urlsafe(16)
+    SESSIONS[sid] = {
+        "orders": [
+            {"id": 1001, "item": "Starter plan", "qty": 1},
+            {"id": 1002, "item": "Extra seat", "qty": 3},
+            {"id": 1003, "item": "Support add-on", "qty": 1},
+        ],
+        "checkout": {"promo": None, "total": PRICE, "placed": False},
+    }
+    return sid
 
 
 def page(title: str, body: str, nav: bool = True) -> HTMLResponse:
@@ -47,8 +59,8 @@ td,th{{border-bottom:1px solid #ddd;padding:.4rem;text-align:left}}</style></hea
     )
 
 
-def signed_in(request: Request) -> bool:
-    return request.cookies.get("demo_session") == "ok"
+def session(request: Request) -> dict | None:
+    return SESSIONS.get(request.cookies.get("demo_session", ""))
 
 
 @app.get("/health")
@@ -78,7 +90,7 @@ def login_page(error: str = ""):
 def login(email: str = Form(""), password: str = Form("")):
     if email == USERNAME and password == PASSWORD:
         resp = RedirectResponse("/dashboard", status_code=303)
-        resp.set_cookie("demo_session", "ok", httponly=True, samesite="lax")
+        resp.set_cookie("demo_session", new_session(), httponly=True, samesite="lax")
         return resp
     return RedirectResponse("/login?error=1", status_code=303)
 
@@ -92,21 +104,23 @@ def logout():
 
 @app.get("/dashboard", response_class=HTMLResponse)
 def dashboard(request: Request):
-    if not signed_in(request):
+    state = session(request)
+    if state is None:
         return RedirectResponse("/login", status_code=303)
     rows = "".join(
-        f"<tr><td>#{o['id']}</td><td>{escape(o['item'])}</td><td>{o['qty']}</td></tr>" for o in ORDERS
+        f"<tr><td>#{o['id']}</td><td>{escape(o['item'])}</td><td>{o['qty']}</td></tr>" for o in state["orders"]
     )
     return page(
         "Dashboard",
-        f"<p>Welcome back, {escape(USERNAME)}.</p><p>Open orders: <strong>{len(ORDERS)}</strong></p>"
+        f"<p>Welcome back, {escape(USERNAME)}.</p><p>Open orders: <strong>{len(state["orders"])}</strong></p>"
         f"<table><tr><th>Order</th><th>Item</th><th>Qty</th></tr>{rows}</table>",
     )
 
 
 @app.get("/orders/new", response_class=HTMLResponse)
 def new_order_page(request: Request, created: str = ""):
-    if not signed_in(request):
+    state = session(request)
+    if state is None:
         return RedirectResponse("/login", status_code=303)
     msg = f'<p class="ok" role="status">Order {escape(created)} created.</p>' if created else ""
     return page(
@@ -120,52 +134,50 @@ def new_order_page(request: Request, created: str = ""):
 
 @app.post("/orders/new")
 def create_order(request: Request, item: str = Form(...), qty: int = Form(1)):
-    if not signed_in(request):
+    state = session(request)
+    if state is None:
         return RedirectResponse("/login", status_code=303)
-    order = {"id": max(o["id"] for o in ORDERS) + 1, "item": item.strip()[:80], "qty": max(qty, 1)}
-    ORDERS.append(order)
+    order = {"id": max(o["id"] for o in state["orders"]) + 1, "item": item.strip()[:80], "qty": max(qty, 1)}
+    state["orders"].append(order)
     return RedirectResponse(f"/orders/new?created=%23{order['id']}", status_code=303)
 
 
 @app.get("/checkout", response_class=HTMLResponse)
 def checkout_page(request: Request):
-    if not signed_in(request):
+    state = session(request)
+    if state is None:
         return RedirectResponse("/login", status_code=303)
-    if CHECKOUT["placed"]:
-        return page("Checkout", f'<p class="ok" role="status">Order placed. Charged ${CHECKOUT["total"]:.2f}.</p>')
-    promo = f'<p class="ok" role="status">Promo {escape(CHECKOUT["promo"])} applied.</p>' if CHECKOUT["promo"] else ""
+    cart = state["checkout"]
+    if cart["placed"]:
+        return page("Checkout", f'<p class="ok" role="status">Order placed. Charged ${cart["total"]:.2f}.</p>')
+    promo = f'<p class="ok" role="status">Promo {escape(cart["promo"])} applied.</p>' if cart["promo"] else ""
     return page(
         "Checkout",
         f"""<p>Pro plan: ${PRICE:.2f}</p>{promo}
 <form method="post" action="/checkout/promo">
 <label>Promo code<br><input name="code" placeholder="SAVE10"></label>
 <button type="submit">Apply</button></form>
-<p>Total: <strong id="total">${CHECKOUT["total"]:.2f}</strong></p>
+<p>Total: <strong id="total">${cart["total"]:.2f}</strong></p>
 <form method="post" action="/checkout/place"><button type="submit">Place order</button></form>""",
     )
 
 
 @app.post("/checkout/promo")
 def apply_promo(request: Request, code: str = Form("")):
-    if not signed_in(request):
+    state = session(request)
+    if state is None:
         return RedirectResponse("/login", status_code=303)
     if code.strip().upper() == "SAVE10":
-        CHECKOUT["promo"] = "SAVE10"
-        CHECKOUT["total"] = PRICE + 10.00  # BUG (deliberate): should be PRICE - 10.00
+        state["checkout"]["promo"] = "SAVE10"
+        state["checkout"]["total"] = PRICE + 10.00  # BUG (deliberate): should be PRICE - 10.00
     return RedirectResponse("/checkout", status_code=303)
 
 
 @app.post("/checkout/place")
 def place_order(request: Request):
-    if not signed_in(request):
+    state = session(request)
+    if state is None:
         return RedirectResponse("/login", status_code=303)
-    CHECKOUT["placed"] = True
+    state["checkout"]["placed"] = True
     return RedirectResponse("/checkout", status_code=303)
 
-
-@app.post("/reset")
-def reset():
-    """Reset checkout state (handy between runs)."""
-    CHECKOUT.update(promo=None, total=PRICE, placed=False)
-    ORDERS[:] = ORDERS[:3]
-    return {"status": "reset"}

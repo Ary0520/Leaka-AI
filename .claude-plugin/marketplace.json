@@ -1,0 +1,15 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "leaka",
+  "description": "Find, fix and prove bugs in your web app",
+  "owner": { "name": "Aryan", "url": "https://github.com/Ary0520" },
+  "plugins": [
+    {
+      "name": "leaka",
+      "description": "Uses your running web app like a person would, reports only the bugs it can reproduce, fixes them, and replays them to prove they're gone.",
+      "source": "./plugins/leaka",
+      "category": "testing",
+      "homepage": "https://github.com/Ary0520/Leaka-AI"
+    }
+  ]
+}

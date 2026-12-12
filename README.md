@@ -1,20 +1,86 @@
 <div align="center">
 
-# Leaka AI
+# Leaka
 
-**Open-source AI QA agent for web apps.**
-Describe a test in plain English. An agent logs into your app, clicks through it like a user,
-and reports back with screenshots to Slack, Jira or Linear.
+### Your app has bugs. Find them before your users do.
 
-[Website](https://www.leaka.live) · [Report a bug](https://github.com/Ary0520/Leaka-AI/issues/new?template=bug_report.yml) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+```bash
+npx github:Ary0520/Leaka-AI localhost:3000
+```
+
+Leaka opens your web app in a real browser, uses it like a person would, tries to break it,
+and shows you **only the bugs it can reproduce twice.**
+
+**No API key. No test scripts. No setup.** It runs on the Claude Code you already have.
+
+<img src="docs/demo.gif" alt="Leaka testing a demo shop from the terminal and finding two bugs" width="820">
+
+[Website](https://www.leaka.live) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [What it misses](benchmark/README.md)
 
 ![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)
 ![Status: alpha](https://img.shields.io/badge/status-alpha-orange)
 
 </div>
 
-> **Status: alpha.** Leaka works end to end, but it is young. Expect rough edges and breaking changes,
-> and point it at **staging with a test account**, never production or a real admin login.
+## Why not just ask Claude to test it?
+
+You can. Here is what usually goes wrong, and what Leaka does about it:
+
+| Asking your coding agent | Leaka |
+|---|---|
+| It wrote the code, so it checks that the code does what it wrote | A separate session that can't see your code, only the page, like a user |
+| "I found 12 potential issues" | Each bug is replayed from scratch in a fresh browser. If it doesn't happen again, you never see it |
+| The findings scroll away | One HTML file with steps and screenshots that you can send to anyone |
+| You have to remember to ask | Runs on every pull request |
+
+## Four ways to use it
+
+**In your terminal**
+
+```bash
+npx github:Ary0520/Leaka-AI localhost:3000 --focus "checkout and refunds"
+npx github:Ary0520/Leaka-AI staging.example.com --login you@test.com:password
+```
+
+The password goes straight to the browser. The AI only ever sees a placeholder. Without Claude Code, set
+`OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` instead. `--help` lists the rest.
+
+**In Claude Code:** find the bugs, fix them, then replay them to prove they're gone.
+
+```
+/plugin install leaka --marketplace Ary0520/Leaka-AI
+/leaka
+```
+
+**In Cursor, Codex or any MCP client:** add this server, then ask it to test your app.
+
+```json
+{ "mcpServers": { "leaka": { "command": "npx", "args": ["-y", "github:Ary0520/Leaka-AI", "mcp"] } } }
+```
+
+**On every pull request:** a comment with the bugs it reproduced on your preview deployment.
+
+```yaml
+# .github/workflows/leaka.yml
+on: pull_request
+permissions: { contents: read, pull-requests: write }
+jobs:
+  leaka:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Ary0520/Leaka-AI@main
+        with:
+          url: https://your-preview-url.example.com
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+```
+
+> Test apps you own, on localhost or staging, with a test account. Leaka clicks real buttons.
+
+# The full platform
+
+When one-off runs aren't enough, self-host the dashboard: saved tests in plain English, history, a map of your app, and
+failures sent to Slack, Jira or Linear.
 
 ## What it does
 

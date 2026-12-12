@@ -1,0 +1,10 @@
+{
+  "name": "leaka",
+  "version": "0.1.0",
+  "description": "Uses your running web app like a person would, reports only the bugs it can reproduce, fixes them, and replays them to prove they're gone.",
+  "author": { "name": "Aryan", "url": "https://github.com/Ary0520" },
+  "homepage": "https://github.com/Ary0520/Leaka-AI",
+  "repository": "https://github.com/Ary0520/Leaka-AI",
+  "license": "AGPL-3.0-only",
+  "keywords": ["testing", "qa", "e2e", "bugs", "browser", "playwright"]
+}
