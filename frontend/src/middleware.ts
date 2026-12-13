@@ -47,6 +47,7 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/login") ||
     pathname.startsWith("/auth") ||
     pathname.startsWith("/alternatives") ||
+    pathname.startsWith("/blog") ||
     pathname.startsWith("/onboard") ||   // onboarding is auth-gated client-side
     pathname.startsWith("/_next") ||
     pathname.includes(".");               // static files

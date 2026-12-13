@@ -22,6 +22,7 @@ const footerLinks: Record<string, { name: string; href: string; badge?: string }
     { name: "GitHub", href: REPO_URL },
     { name: "Self-hosting", href: `${REPO_URL}#readme` },
     { name: "License (AGPL-3.0)", href: `${REPO_URL}/blob/main/LICENSE` },
+    { name: "Bugs it found", href: "/blog/five-open-source-apps" },
     { name: "Report an issue", href: `${REPO_URL}/issues` },
   ],
   Contact: [
