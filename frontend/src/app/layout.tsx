@@ -10,11 +10,11 @@ export const metadata: Metadata = {
     canonical: "/",
   },
   title: {
-    default: "Leaka AI – Autonomous QA Agent Platform",
+    default: "Leaka: free, open-source AI testing for web apps",
     template: "%s | Leaka AI"
   },
   description: "Leaka AI is an open-source, self-hosted AI QA agent. Describe a test in plain English; an agent runs it against your web app and reports back with screenshots to Slack, Jira or Linear.",
-  keywords: ["Autonomous QA", "AI QA Agent", "Software Testing", "Leaka AI", "Test Automation", "Enterprise QA"],
+  keywords: ["AI testing", "open-source QA", "self-hosted testing", "end-to-end testing", "test automation", "Leaka"],
   authors: [{ name: "Leaka AI" }],
   creator: "Leaka AI",
   icons: {
@@ -25,23 +25,23 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
     url: "https://www.leaka.live",
-    title: "Leaka AI – Autonomous QA Agent Platform",
+    title: "Leaka: free, open-source AI testing for web apps",
     description: "Leaka AI is an open-source, self-hosted AI QA agent. Describe a test in plain English; an agent runs it against your web app and reports back with screenshots to Slack, Jira or Linear.",
     siteName: "Leaka AI",
     images: [
       {
-        url: "https://www.leaka.live/og-image.png",
+        url: "https://www.leaka.live/share.png",
         width: 1200,
         height: 630,
-        alt: "Leaka AI - Autonomous QA Platform",
+        alt: "Leaka, an AI tester you can run yourself",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Leaka AI – Autonomous QA Agent Platform",
+    title: "Leaka: free, open-source AI testing for web apps",
     description: "Leaka AI is an open-source, self-hosted AI QA agent. Describe a test in plain English; an agent runs it against your web app and reports back with screenshots to Slack, Jira or Linear.",
-    images: ["https://www.leaka.live/og-image.png"],
+    images: ["https://www.leaka.live/share.png"],
   },
   robots: {
     index: true,

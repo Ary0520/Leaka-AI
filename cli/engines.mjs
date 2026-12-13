@@ -143,7 +143,8 @@ async function viaApi(engine, o, prompt, schema, onStep) {
     for (let turn = 0; turn < limit + 4; turn++) {
       const last = turn >= limit;
       if (last) messages.push({ role: "user", content: "You are out of browser actions. Call finish now with what you have." });
-      const res = await chat(engine, { messages, tools, ...(last ? { tool_choice: { type: "function", function: { name: "finish" } } } : {}) });
+      // Asking, not forcing: the newest Claude models reject a forced tool call.
+      const res = await chat(engine, { messages, tools });
       cost += res.usage?.cost || 0;
       const msg = res.choices?.[0]?.message;
       if (!msg) throw new Error("The model sent an empty answer.");
@@ -158,6 +159,8 @@ async function viaApi(engine, o, prompt, schema, onStep) {
           const missing = schema.required.filter((k) => args[k] === undefined);
           if (!missing.length) answer = args;
           text = missing.length ? `Missing: ${missing.join(", ")}` : "ok";
+        } else if (last) {
+          text = "No browser actions left. Call finish.";
         } else if (!text) {
           onStep(describe(c.function.name, args));
           const out = await browser.call(c.function.name, args);
