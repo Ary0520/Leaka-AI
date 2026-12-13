@@ -1,0 +1,32 @@
+{
+  "manifest_version": "0.3",
+  "name": "leaka",
+  "display_name": "Leaka",
+  "version": "0.1.0",
+  "description": "Uses your web app in a real browser like a person would. Reports only bugs it can reproduce twice.",
+  "long_description": "Give it the address of an app you are running. Leaka opens it in a real browser, uses it the way a person would, tries to break it, and replays every bug from scratch before reporting it. It thinks with the Claude Code you already have, or with an OpenRouter, Anthropic or OpenAI key. Only test apps you own, on localhost or staging.",
+  "author": { "name": "Aryan", "url": "https://github.com/Ary0520" },
+  "repository": { "type": "git", "url": "https://github.com/Ary0520/Leaka-AI" },
+  "homepage": "https://www.leaka.live",
+  "support": "https://github.com/Ary0520/Leaka-AI/issues",
+  "license": "AGPL-3.0-only",
+  "keywords": ["testing", "qa", "e2e", "browser", "bugs"],
+  "server": {
+    "type": "node",
+    "entry_point": "cli/leaka.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/cli/leaka.mjs", "mcp"],
+      "env": { "OPENROUTER_API_KEY": "${user_config.openrouter_api_key}", "LEAKA_LOGIN": "${user_config.login}" }
+    }
+  },
+  "tools": [
+    { "name": "test_app", "description": "Start testing a running web app in a real browser" },
+    { "name": "get_report", "description": "Wait for a test and get its progress or finished report" }
+  ],
+  "user_config": {
+    "openrouter_api_key": { "type": "string", "title": "OpenRouter API key", "description": "Only needed if you don't have Claude Code installed", "sensitive": true, "required": false, "default": "" },
+    "login": { "type": "string", "title": "Test account", "description": "As user:password, if your app needs a login. The model never sees it", "sensitive": true, "required": false, "default": "" }
+  },
+  "compatibility": { "platforms": ["darwin", "win32", "linux"], "runtimes": { "node": ">=18.17" } }
+}

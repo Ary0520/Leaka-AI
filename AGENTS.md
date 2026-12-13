@@ -46,7 +46,7 @@ pytest tests/test_coverage_engine.py -q  # one file
 uvicorn app.main:app --reload --port 8000
 
 # frontend (from frontend/)
-npm ci
+npm ci --legacy-peer-deps
 npm run typecheck
 npm run build
 npm run dev
