@@ -566,7 +566,7 @@ export default function SettingsPage() {
                 />
                 <div className="space-y-2 pt-2">
                   <Label className="text-[10px] tracking-widest font-semibold uppercase text-muted-foreground">Model Override</Label>
-                  <Input className="font-mono bg-[#0B0E14] border-transparent h-10 text-sm focus-visible:ring-1 focus-visible:ring-indigo-500/50" placeholder="openai/gpt-4o-mini" value={openrouterModel} onChange={e => setOpenrouterModel(e.target.value)} />
+                  <Input className="font-mono bg-[#0B0E14] border-transparent h-10 text-sm focus-visible:ring-1 focus-visible:ring-indigo-500/50" placeholder="anthropic/claude-haiku-5.5" value={openrouterModel} onChange={e => setOpenrouterModel(e.target.value)} />
                 </div>
               </>
             )}

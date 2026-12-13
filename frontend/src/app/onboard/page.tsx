@@ -115,7 +115,7 @@ function StepConnectAI({ onNext, onSkip }: { onNext: () => void; onSkip: () => v
         </div>
         <div className="flex flex-col gap-2">
           <Label className="text-xs text-[#bacac5] uppercase tracking-wider">Model Override (Optional)</Label>
-          <Input className="bg-[#111415] border-[rgba(186,202,197,0.12)] text-[#e1e2e4]" placeholder={provider === "openrouter" ? "e.g. openai/gpt-4o" : "Leave blank for default"} value={model} onChange={(e) => setModel(e.target.value)} />
+          <Input className="bg-[#111415] border-[rgba(186,202,197,0.12)] text-[#e1e2e4]" placeholder={provider === "openrouter" ? "e.g. anthropic/claude-haiku-5.5" : "Leave blank for default"} value={model} onChange={(e) => setModel(e.target.value)} />
         </div>
       </div>
       <div className="flex items-center justify-between mt-4">

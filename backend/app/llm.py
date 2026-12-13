@@ -1,5 +1,6 @@
 import asyncio
 import os
+import re
 from typing import Any
 
 from .config import settings
@@ -55,6 +56,11 @@ def _clean_message_payloads(msg: Any) -> None:
         for tc in msg.additional_kwargs["tool_calls"]:
             if "function" in tc and "arguments" in tc["function"] and isinstance(tc["function"]["arguments"], str):
                 tc["function"]["arguments"] = _extract_clean_json(tc["function"]["arguments"])
+
+def _rejects_forced_tool(model: str) -> bool:
+    """Claude Opus 5.5, Sonnet 5.5, Fable and Mythos answer 400 to a forced tool call."""
+    return bool(re.search(r"(opus|sonnet)-5[.-]5|fable|mythos", model.lower()))
+
 
 def get_llm(owner_id: str | None = None) -> Any:
     """
@@ -114,7 +120,10 @@ def get_llm(owner_id: str | None = None) -> Any:
         if not key:
             raise RuntimeError("ANTHROPIC_API_KEY is not set for user or in .env")
         mod = model or settings.LLM_MODEL_ANTHROPIC
-        return ChatAnthropic(model=mod, api_key=key, temperature=0.0)
+        # Current Claude models reject a temperature. Adaptive thinking also tells
+        # browser-use to stop forcing the tool call, which the newest ones reject too.
+        thinking = {"type": "adaptive"} if _rejects_forced_tool(mod) else None
+        return ChatAnthropic(model=mod, api_key=key, temperature=None, thinking=thinking)
 
     if provider == "openrouter":
         from browser_use.llm import ChatOpenRouter  # type: ignore[import]
@@ -161,10 +170,11 @@ def get_llm(owner_id: str | None = None) -> Any:
                         messages=OpenRouterMessageSerializer.serialize_messages(messages),
                         tools=[{"type": "function", "function": {
                             "name": "agent_output",
-                            "description": "Give your answer.",
+                            "description": "Give your answer. Always reply by calling this tool.",
                             "parameters": SchemaOptimizer.create_optimized_json_schema(output_format),
                         }}],
-                        tool_choice={"type": "function", "function": {"name": "agent_output"}},
+                        tool_choice="auto" if _rejects_forced_tool(self.model)
+                        else {"type": "function", "function": {"name": "agent_output"}},
                     )
                     message = response.choices[0].message
                     raw = message.tool_calls[0].function.arguments if message.tool_calls else message.content

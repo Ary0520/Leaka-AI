@@ -18,7 +18,7 @@ export function generateMetadata({ params }: { params: { tool: string } }): Meta
     title,
     description: t.intro,
     alternates: { canonical: `/alternatives/${t.slug}` },
-    openGraph: { title, description: t.intro, url: `/alternatives/${t.slug}`, type: "website", images: ["/og-image.png"] },
+    openGraph: { title, description: t.intro, url: `/alternatives/${t.slug}`, type: "website", images: ["/share.png"] },
   };
 }
 

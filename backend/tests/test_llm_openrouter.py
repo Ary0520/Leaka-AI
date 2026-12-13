@@ -59,3 +59,30 @@ def test_an_empty_claude_answer_is_a_model_error(monkeypatch):
 
     with pytest.raises(ModelProviderError):
         _ask(monkeypatch, "anthropic/claude-sonnet-4.5", SimpleNamespace(tool_calls=[], content=None))
+
+
+def test_newest_claude_models_are_not_forced_to_call_the_tool(monkeypatch):
+    call = SimpleNamespace(function=SimpleNamespace(arguments='{"total": "$110"}'))
+    sent, answer = _ask(monkeypatch, "anthropic/claude-sonnet-5.5", SimpleNamespace(tool_calls=[call], content=None))
+    assert sent["tool_choice"] == "auto"
+    assert answer.total == "$110"
+
+
+@pytest.mark.parametrize("model,forces", [("claude-haiku-5-5", True), ("claude-sonnet-5-5", False), ("claude-opus-5-5", False)])
+def test_anthropic_models_get_no_temperature(monkeypatch, model, forces):
+    """Current Claude models answer 400 to a temperature, and some to a forced tool call."""
+    monkeypatch.setenv("LLM_PROVIDER", "anthropic")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    monkeypatch.setenv("LLM_MODEL_ANTHROPIC", model)
+    chat = llm_mod.get_llm()
+    assert "temperature" not in chat._get_client_params_for_invoke()
+    assert chat._requires_auto_tool_choice() is not forces
+
+
+def test_default_models_are_not_retired():
+    """claude-sonnet-4-0 was the default until six months after it was switched off."""
+    import pathlib
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    text = (root / "app" / "config.py").read_text() + (root / ".env.example").read_text()
+    assert "claude-sonnet-4" not in text and "claude-3" not in text

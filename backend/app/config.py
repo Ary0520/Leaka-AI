@@ -52,11 +52,11 @@ class Settings:
 
     @property
     def LLM_MODEL_ANTHROPIC(self) -> str:
-        return os.getenv("LLM_MODEL_ANTHROPIC", "claude-sonnet-4-0")
+        return os.getenv("LLM_MODEL_ANTHROPIC", "claude-haiku-5-5")
 
     @property
     def LLM_MODEL_OPENROUTER(self) -> str:
-        return os.getenv("LLM_MODEL_OPENROUTER", "anthropic/claude-sonnet-4.5")
+        return os.getenv("LLM_MODEL_OPENROUTER", "anthropic/claude-haiku-5.5")
 
     @property
     def OPENROUTER_API_KEY(self) -> str | None:

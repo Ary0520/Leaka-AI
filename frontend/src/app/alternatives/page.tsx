@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   title,
   description,
   alternates: { canonical: "/alternatives" },
-  openGraph: { title, description, url: "/alternatives", type: "website", images: ["/og-image.png"] },
+  openGraph: { title, description, url: "/alternatives", type: "website", images: ["/share.png"] },
 };
 
 export default function AlternativesPage() {
