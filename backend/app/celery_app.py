@@ -1,6 +1,20 @@
 from celery import Celery
+from celery.signals import worker_process_init
 
 from .config import settings
+
+
+@worker_process_init.connect
+def _fresh_database_pool(**_):
+    """Worker processes are forked, so they inherit the parent's open database
+    connections. Sharing one lets a COMMIT in one process end another's transaction
+    ("SAVEPOINT can only be used in transaction blocks"). Start each with its own pool;
+    close=False leaves the parent's connections alone.
+    """
+    from .database import engine
+
+    engine.dispose(close=False)
+
 
 celery_app = Celery(
     "revguard_worker",

@@ -142,7 +142,47 @@ def get_llm(owner_id: str | None = None) -> Any:
                         res.completion = _extract_clean_json(res.completion)
                     return res
                 
-        return SafeChatOpenRouter(model=mod, api_key=key, temperature=0.0)
+        class ClaudeOverOpenRouter(SafeChatOpenRouter):
+            """Claude rejects browser-use's strict response schema ("The compiled grammar is
+            too large"), which failed every step of every run. Offer the same schema as a
+            tool it must call instead: no grammar is compiled and we validate the answer."""
+            async def ainvoke(self, messages: Any, output_format: Any | None = None, **kwargs: Any) -> Any:
+                if output_format is None:
+                    return await super().ainvoke(messages, output_format=None, **kwargs)
+                from browser_use.llm.exceptions import ModelProviderError, ModelRateLimitError
+                from browser_use.llm.openrouter.serializer import OpenRouterMessageSerializer
+                from browser_use.llm.schema import SchemaOptimizer
+                from browser_use.llm.views import ChatInvokeCompletion
+                from openai import APIStatusError, RateLimitError
+
+                try:
+                    response = await self.get_client().chat.completions.create(
+                        model=self.model,
+                        messages=OpenRouterMessageSerializer.serialize_messages(messages),
+                        tools=[{"type": "function", "function": {
+                            "name": "agent_output",
+                            "description": "Give your answer.",
+                            "parameters": SchemaOptimizer.create_optimized_json_schema(output_format),
+                        }}],
+                        tool_choice={"type": "function", "function": {"name": "agent_output"}},
+                    )
+                    message = response.choices[0].message
+                    raw = message.tool_calls[0].function.arguments if message.tool_calls else message.content
+                    if not raw:
+                        raise ValueError("The model sent an empty answer")
+                    return ChatInvokeCompletion(
+                        completion=output_format.model_validate_json(_extract_clean_json(raw)),
+                        usage=self._get_usage(response),
+                    )
+                except RateLimitError as exc:
+                    raise ModelRateLimitError(message=exc.message, model=self.name) from exc
+                except APIStatusError as exc:
+                    raise ModelProviderError(message=exc.message, status_code=exc.status_code, model=self.name) from exc
+                except Exception as exc:
+                    raise ModelProviderError(message=str(exc), model=self.name) from exc
+
+        cls = ClaudeOverOpenRouter if mod.startswith("anthropic/") else SafeChatOpenRouter
+        return cls(model=mod, api_key=key, temperature=0.0)
 
     if provider == "ollama":
         from browser_use.llm import ChatOllama  # type: ignore[import]

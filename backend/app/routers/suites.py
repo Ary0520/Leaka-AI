@@ -124,6 +124,8 @@ def run_suite(
             owner_id=user["sub"],
             test_case_id=tc.id,
             workspace_id=tc.workspace_id,
+            environment_id=tc.environment_id,
+            fixture_id=tc.fixture_id,
             name=run_name,
             prompt=tc.prompt,
             target_url=tc.target_url,

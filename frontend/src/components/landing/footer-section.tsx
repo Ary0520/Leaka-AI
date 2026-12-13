@@ -7,10 +7,16 @@ const REPO_URL = "https://github.com/Ary0520/Leaka-AI";
 
 const footerLinks: Record<string, { name: string; href: string; badge?: string }[]> = {
   Product: [
-    { name: "Features", href: "#features" },
-    { name: "How it works", href: "#how-it-works" },
-    { name: "Pricing", href: "#pricing" },
-    { name: "Integrations", href: "#integrations" },
+    { name: "Features", href: "/#features" },
+    { name: "How it works", href: "/#how-it-works" },
+    { name: "Pricing", href: "/#pricing" },
+    { name: "Integrations", href: "/#integrations" },
+  ],
+  Compare: [
+    { name: "testRigor", href: "/alternatives/testrigor" },
+    { name: "mabl", href: "/alternatives/mabl" },
+    { name: "QA Wolf", href: "/alternatives/qa-wolf" },
+    { name: "All tools", href: "/alternatives" },
   ],
   "Open source": [
     { name: "GitHub", href: REPO_URL },
@@ -20,7 +26,7 @@ const footerLinks: Record<string, { name: string; href: string; badge?: string }
   ],
   Contact: [
     { name: "Email", href: "mailto:aryansinhag@leaka.live" },
-    { name: "Security", href: "#security" },
+    { name: "Security", href: "/#security" },
   ],
 };
 

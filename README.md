@@ -2,38 +2,73 @@
 
 # Leaka
 
-### Your app has bugs. Find them before your users do.
+### A free, open-source alternative to paid AI testing platforms
 
-```bash
-npx github:Ary0520/Leaka-AI localhost:3000
-```
+Describe a test in plain English. An AI uses your web app like a person would,
+then shows you what broke, with screenshots, in your own dashboard.
 
-Leaka opens your web app in a real browser, uses it like a person would, tries to break it,
-and shows you **only the bugs it can reproduce twice.**
+<img src="docs/dashboard.png" alt="Leaka's map of an app, warning that the login page is high risk and has no test" width="900">
 
-**No API key. No test scripts. No setup.** It runs on the Claude Code you already have.
-
-<img src="docs/demo.gif" alt="Leaka testing a demo shop from the terminal and finding two bugs" width="820">
-
-[Website](https://www.leaka.live) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [What it misses](benchmark/README.md)
+[Website](https://www.leaka.live) · [Run it](#run-it-yourself) · [Compare](https://www.leaka.live/alternatives) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 ![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)
 ![Status: alpha](https://img.shields.io/badge/status-alpha-orange)
 
 </div>
 
-## Why not just ask Claude to test it?
+| | Leaka | Paid platforms |
+|---|---|---|
+| **Price** | Free. You pay your own model provider, about 2 to 5 cents a test run on small models | Often by quote. [Median mabl contract: $36,000 a year](https://www.vendr.com/marketplace/mabl) |
+| **Where your data lives** | Your machine. Screenshots and test logins stay there; the model provider you pick sees the pages | Their cloud |
+| **Code** | Yours to read and change | Closed |
+| **Support, certifications, mobile** | None yet. One maintainer, alpha | Yes, and worth paying for if you need them |
 
-You can. Here is what usually goes wrong, and what Leaka does about it:
+## Try it in one minute
 
-| Asking your coding agent | Leaka |
-|---|---|
-| It wrote the code, so it checks that the code does what it wrote | A separate session that can't see your code, only the page, like a user |
-| "I found 12 potential issues" | Each bug is replayed from scratch in a fresh browser. If it doesn't happen again, you never see it |
-| The findings scroll away | One HTML file with steps and screenshots that you can send to anyone |
-| You have to remember to ask | Runs on every pull request |
+No dashboard, no Docker, and no API key if you have Claude Code:
 
-## Four ways to use it
+```bash
+npx github:Ary0520/Leaka-AI localhost:3000
+```
+
+It tries to break your app, then shows only the bugs it can reproduce a second time in a fresh browser.
+
+<img src="docs/demo.gif" alt="Leaka testing a demo shop from the terminal and finding two bugs" width="760">
+
+Real ones it has found: typing `1 1/2` in [Mealie](https://github.com/mealie-recipes/mealie/issues/9458) becomes 112, and
+[Vikunja](https://github.com/go-vikunja/vikunja/issues/4687) loses a due date if you type a label after it.
+[What it misses](benchmark/README.md).
+
+## What the platform does
+
+```
+"Sign in, add the Pro plan to the cart and check out with the test card."
+        │
+        ▼
+ browser agent runs the flow on your staging app (reads the screen, no CSS selectors)
+        │
+        ▼
+ pass / fail + screenshots of every step + network log + console errors + likely cause
+        │
+        ▼
+ Slack alert with the screenshot · Jira or Linear ticket · GitHub commit status
+```
+
+- **Tests in plain English**, with optional hard assertions (text on the page, final URL, regex)
+  so the AI can't wave a real failure through.
+- **Gets past the login screen** in three ways: sign in with a test account, reuse a session synced from your
+  browser by the Leaka extension, or call your auth API for a fresh token before each run.
+- **A living map of your app.** *Explore* crawls your app into a graph of pages, forms and flows. Leaka keeps it
+  between runs, shows what changed, weights flows by business risk and highlights the important ones with no test yet.
+- **Knows what a pull request touches.** Connect a GitHub repo and Leaka maps each PR's changed files to the flows they
+  affect and recommends which tests to run.
+- **Evidence, not just red or green.** Screenshots, network (HAR) log and console errors, plus an AI label for the
+  likely cause: product bug, flaky test, environment, or the test itself. Tests judged flaky are quarantined.
+- **Works with your coding agent.** An MCP server lets Claude Code, Cursor or any MCP client trigger suites
+  and read failures.
+- **Self-hosted, bring your own model:** OpenAI, Anthropic, OpenRouter, or a local model through Ollama.
+
+## Use it without the dashboard
 
 **In your terminal**
 
@@ -76,40 +111,6 @@ jobs:
 ```
 
 > Test apps you own, on localhost or staging, with a test account. Leaka clicks real buttons.
-
-# The full platform
-
-When one-off runs aren't enough, self-host the dashboard: saved tests in plain English, history, a map of your app, and
-failures sent to Slack, Jira or Linear.
-
-## What it does
-
-```
-"Sign in, add the Pro plan to the cart and check out with the test card."
-        │
-        ▼
- browser agent runs the flow on your staging app (reads the screen, no CSS selectors)
-        │
-        ▼
- pass / fail + screenshots of every step + network log + console errors + likely cause
-        │
-        ▼
- Slack alert with the screenshot · Jira or Linear ticket · GitHub commit status
-```
-
-- **Tests in plain English**, with optional hard assertions (text on the page, final URL, regex)
-  so the AI can't wave a real failure through.
-- **Gets past the login screen** in three ways: sign in with a test account, reuse a session synced from your
-  browser by the Leaka extension, or call your auth API for a fresh token before each run.
-- **A living map of your app.** *Explore* crawls your app into a graph of pages, forms and flows. Leaka keeps it
-  between runs, shows what changed, weights flows by business risk and highlights the important ones with no test yet.
-- **Knows what a pull request touches.** Connect a GitHub repo and Leaka maps each PR's changed files to the flows they
-  affect and recommends which tests to run.
-- **Evidence, not just red or green.** Screenshots, network (HAR) log and console errors, plus an AI label for the
-  likely cause: product bug, flaky test, environment, or the test itself. Tests judged flaky are quarantined.
-- **Works with your coding agent.** An MCP server lets Claude Code, Cursor or any MCP client trigger suites
-  and read failures.
-- **Self-hosted, bring your own model:** OpenAI, Anthropic, OpenRouter, or a local model through Ollama.
 
 ## Architecture
 

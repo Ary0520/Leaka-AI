@@ -146,6 +146,8 @@ function NewTestContent() {
           target_url: finalUrl,
           suite_id: suiteId ?? null,
           assertions: assertionsPayload,
+          environment_id: environmentId && environmentId !== "none" ? Number(environmentId) : null,
+          fixture_id: fixtureId && fixtureId !== "none" ? Number(fixtureId) : null,
           application_id: linkAppId ?? null,
           node_id: linkNodeId ?? null,
         });
