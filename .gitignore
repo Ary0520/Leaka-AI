@@ -66,3 +66,6 @@ InspirationLandingPage/
 leaka-report/
 
 .claude/settings.local.json
+
+# MCP bundle
+*.mcpb

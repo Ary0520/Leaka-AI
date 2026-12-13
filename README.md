@@ -103,7 +103,7 @@ jobs:
   leaka:
     runs-on: ubuntu-latest
     steps:
-      - uses: Ary0520/Leaka-AI@main
+      - uses: Ary0520/Leaka-AI@v0.1.0
         with:
           url: https://your-preview-url.example.com
         env:

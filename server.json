@@ -8,11 +8,10 @@
   "repository": { "url": "https://github.com/Ary0520/Leaka-AI", "source": "github" },
   "packages": [
     {
-      "registryType": "npm",
-      "identifier": "leaka",
+      "registryType": "mcpb",
+      "identifier": "https://github.com/Ary0520/Leaka-AI/releases/download/v0.1.0/leaka.mcpb",
       "version": "0.1.0",
-      "transport": { "type": "stdio" },
-      "packageArguments": [{ "type": "positional", "value": "mcp" }]
+      "transport": { "type": "stdio" }
     }
   ]
 }

@@ -1,37 +1,55 @@
 name: Release
 
-# Publishing a GitHub release puts the same version on npm and in the MCP registry.
-# npm: needs this workflow set up once as a trusted publisher for the "leaka" package.
+# Publishing a GitHub release attaches leaka.mcpb (one file, for Claude Desktop and other
+# MCP clients) and lists that version in the official MCP registry.
+# npm: set the repository variable NPM_READY to "true" once the first version is on npm and
+# this workflow is its trusted publisher.
 on:
   release:
     types: [published]
 
 permissions:
-  contents: read
-  id-token: write
+  contents: write # attach the bundle to the release
+  id-token: write # sign in to the MCP registry and npm
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      TAG: ${{ github.event.release.tag_name }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
           registry-url: https://registry.npmjs.org
-      - name: The tag, package.json and server.json must agree
-        env:
-          TAG: ${{ github.event.release.tag_name }}
+      - name: Every version must match the tag
         run: |
-          v=$(node -p 'require("./package.json").version')
-          test "$TAG" = "v$v"
-          test "$(node -p 'const s=require("./server.json"); [s.version, s.packages[0].version].every(x => x === s.version) && s.version')" = "$v"
+          node -e '
+            const read = (f) => JSON.parse(require("fs").readFileSync(f)), v = process.env.TAG.replace(/^v/, "");
+            const s = read("server.json"), p = s.packages[0];
+            const found = { package: read("package.json").version, manifest: read("manifest.json").version, server: s.version, bundle: p.version };
+            for (const [k, x] of Object.entries(found)) if (x !== v) throw new Error(`${k} says ${x}, the tag says ${v}`);
+            if (!p.identifier.includes(`/${process.env.TAG}/`)) throw new Error("server.json points at another release");
+          '
       - run: npm test
-      - name: npm
-        run: npm view "leaka@$(node -p 'require("./package.json").version')" version 2>/dev/null | grep . || npm publish --access public
-      - name: MCP registry
+      - name: Build the bundle and attach it
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          cli/build-mcpb.sh leaka.mcpb
+          gh release upload "$TAG" leaka.mcpb --clobber
+      - name: List it in the MCP registry
+        run: |
+          sha=$(sha256sum leaka.mcpb | cut -d" " -f1)
+          node -e '
+            const fs = require("fs"), s = JSON.parse(fs.readFileSync("server.json"));
+            s.packages[0].fileSha256 = process.argv[1]; fs.writeFileSync("server.json", JSON.stringify(s, null, 2));
+          ' "$sha"
           curl -fsSL https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz | tar xz mcp-publisher
           ./mcp-publisher login github-oidc
           ./mcp-publisher publish
+      - name: npm
+        if: vars.NPM_READY == 'true'
+        run: npm publish --access public
