@@ -3,9 +3,10 @@ import { createServerClient } from "@supabase/ssr";
 import { getAuthMode } from "@/lib/auth-mode";
 
 export async function middleware(request: NextRequest) {
-  // Single-user local mode: no Supabase, no login. The sign-in page just forwards on.
+  // Single-user local mode: no Supabase, no login. Someone running Leaka themselves opens
+  // localhost:3000 to use it, so the marketing page and the sign-in page forward to the app.
   if (getAuthMode() === "local") {
-    if (request.nextUrl.pathname === "/login") {
+    if (request.nextUrl.pathname === "/" || request.nextUrl.pathname === "/login") {
       const url = request.nextUrl.clone();
       url.pathname = "/dashboard";
       return NextResponse.redirect(url);

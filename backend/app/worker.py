@@ -1632,6 +1632,8 @@ def run_browser_test(
                                     prompt=prompt,
                                     target_url=target_url,
                                     success_criteria=success_criteria,
+                                    assertions=run.assertions,
+                                    workspace_id=run.workspace_id,
                                     status=TestRunStatus.PENDING,
                                 )
                                 db.add(val_run)
@@ -1648,6 +1650,9 @@ def run_browser_test(
                                     test_case_id=test_case_id,
                                     environment_id=environment_id,
                                     fixture_id=fixture_id,
+                                    # Without an owner the re-run may not use the environment. It
+                                    # then always failed, and the alerts that wait for it never went out.
+                                    owner_id=run.owner_id,
                                 )
                                 val_run.task_id = task_id
                                 db.commit()
