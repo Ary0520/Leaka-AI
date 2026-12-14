@@ -5,7 +5,7 @@ import { Navigation } from "@/components/landing/navigation";
 import { TOOLS } from "./tools";
 
 const title = "Open-source alternatives to paid AI testing tools";
-const description = "How Leaka, a free and open-source AI QA platform, compares with testRigor, mabl, QA Wolf, Rainforest QA, Momentic and Octomind.";
+const description = "How Leaka, a free and open-source AI QA platform, compares with testRigor, mabl, QA Wolf, Rainforest QA and Momentic, and what to use now that Octomind and Bugster have closed.";
 export const metadata: Metadata = {
   title,
   description,

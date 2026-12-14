@@ -1,6 +1,6 @@
 // Facts come from public pages only, each with its source. Re-check prices before changing CHECKED.
 
-export const CHECKED = "13 December 2026";
+export const CHECKED = "14 December 2026";
 
 export interface Tool {
   slug: string;
@@ -67,6 +67,27 @@ export const TOOLS: Tool[] = [
     headline: "Octomind shut down. Here's an open-source option.",
     intro: "Octomind switched its product off at the end of May 2026. If you liked having AI write and run your browser tests, Leaka does that on your own machine. It's open source, so nobody can switch it off.",
     price: [{ text: "Octomind announced the closure in a letter to customers.", source: "archived letter", url: "https://web.archive.org/web/20260527011646id_/https://octomind.dev/blog/a-letter-to-our-users-customers-and-readers/" }],
+    theirs: [],
+    closed: true,
+  },
+  {
+    slug: "bugster",
+    name: "Bugster",
+    headline: "Bugster closed. Here's an open-source option.",
+    intro: "Bugster's founders closed it in May 2026, after two years. If you liked writing browser tests in plain English and letting AI run them, Leaka does that on your own machine. You have the code, so it keeps working whatever happens to us.",
+    price: [{ text: "\"We've decided to close Bugster. The product is winding down, and the company will follow shortly after.\" The letter is dated 22 May 2026.", source: "bugster.dev", url: "https://www.bugster.dev/blog/a-letter-to-our-users" }],
+    theirs: [],
+    closed: true,
+  },
+  {
+    slug: "web-eval-agent",
+    name: "web-eval-agent",
+    headline: "web-eval-agent was discontinued. Here's a tool that does the same job.",
+    intro: "web-eval-agent, by Operative, let Claude Code or Cursor check a web app in a real browser. Leaka's MCP server does that too. It needs no separate account: it uses the Claude Code you already have, or your own model key.",
+    price: [
+      { text: "\"This project has been discontinued,\" says its README. The repository was archived on 27 June 2026.", source: "GitHub", url: "https://github.com/refreshdotdev/web-eval-agent" },
+      { text: "To switch, add Leaka to your editor with one config entry.", source: "Setup steps", url: "https://github.com/Ary0520/Leaka-AI#use-it-without-the-dashboard" },
+    ],
     theirs: [],
     closed: true,
   },
