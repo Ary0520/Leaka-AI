@@ -86,3 +86,13 @@ def test_default_models_are_not_retired():
     root = pathlib.Path(__file__).resolve().parents[1]
     text = (root / "app" / "config.py").read_text() + (root / ".env.example").read_text()
     assert "claude-sonnet-4" not in text and "claude-3" not in text
+
+
+@pytest.mark.parametrize("model", ["anthropic/claude-haiku-5.5", "openai/gpt-5.6-luna"])
+def test_openrouter_is_told_which_app_is_calling(monkeypatch, model):
+    monkeypatch.setenv("LLM_PROVIDER", "openrouter")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    monkeypatch.setenv("LLM_MODEL_OPENROUTER", model)
+    sent = llm_mod.get_llm().get_client().default_headers
+    assert sent["HTTP-Referer"] == "https://www.leaka.live"
+    assert sent["X-OpenRouter-Title"] == "Leaka"

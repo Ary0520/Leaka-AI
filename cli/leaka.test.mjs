@@ -27,6 +27,7 @@ test("Claude Code is the default, then whichever API key is set", () => {
   const key = { OPENROUTER_API_KEY: "k" };
   assert.equal(pickEngine({}, key, () => true).name, "claude");
   assert.equal(pickEngine({}, key, () => false).provider, "openrouter");
+  assert.equal(pickEngine({}, key, () => false).headers["HTTP-Referer"], "https://www.leaka.live");
   assert.equal(pickEngine({ engine: "openrouter" }, key, () => true).provider, "openrouter");
   assert.throws(() => pickEngine({ engine: "openai" }, key, () => true), /OPENAI_API_KEY/);
   assert.throws(() => pickEngine({}, {}, () => false), /Claude Code/);
