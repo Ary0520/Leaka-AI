@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "leaka",
   "display_name": "Leaka",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Uses your web app in a real browser like a person would. Reports only bugs it can reproduce twice.",
   "long_description": "Give it the address of an app you are running. Leaka opens it in a real browser, uses it the way a person would, tries to break it, and replays every bug from scratch before reporting it. It thinks with the Claude Code you already have, or with an OpenRouter, Anthropic or OpenAI key. Only test apps you own, on localhost or staging.",
   "author": { "name": "Aryan", "url": "https://github.com/Ary0520" },

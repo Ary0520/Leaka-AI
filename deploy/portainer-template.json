@@ -1,0 +1,23 @@
+{
+  "version": "3",
+  "templates": [
+    {
+      "type": 3,
+      "title": "Leaka",
+      "name": "leaka",
+      "description": "AI testing for your web apps. Describe a test in plain English, and an AI runs it in a real browser and shows what broke, with screenshots. Source: https://github.com/Ary0520/Leaka-AI",
+      "categories": ["Development", "Automation", "AI"],
+      "platform": "linux",
+      "restart_policy": "unless-stopped",
+      "logo": "https://raw.githubusercontent.com/Ary0520/Leaka-AI/main/deploy/logo.png",
+      "repository": { "url": "https://github.com/Ary0520/Leaka-AI", "stackfile": "deploy/docker-compose.yml" },
+      "env": [
+        { "name": "LEAKA_PASSWORD", "label": "Password for the web page (required)", "description": "The user name is leaka." },
+        { "name": "SECRET_STORE_KEY", "label": "Encryption key (required)", "description": "Generate one with: openssl rand -base64 32 | tr '+/' '-_'. Keep it: stored secrets can't be read without it." },
+        { "name": "LEAKA_PORT", "label": "Port for the web page", "default": "3000" },
+        { "name": "LEAKA_PUBLISH_HOST", "label": "Address to listen on", "description": "0.0.0.0 lets other machines reach it. Use 127.0.0.1 for this machine only.", "default": "0.0.0.0" }
+      ],
+      "note": "Set a <b>password</b> and an <b>encryption key</b> (<code>openssl rand -base64 32 | tr '+/' '-_'</code>) first. Then open <code>http://&lt;your-host&gt;:3000</code>, sign in as <code>leaka</code>, and add a model key in Settings. Put HTTPS in front before using it over the internet. Needs about 5 GB of disk. Docs: <a href=\"https://github.com/Ary0520/Leaka-AI#readme\" target=\"_blank\">github.com/Ary0520/Leaka-AI</a>"
+    }
+  ]
+}

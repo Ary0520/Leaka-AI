@@ -58,7 +58,7 @@ async function report({ id }) {
 }
 
 export function handle({ method, params }) {
-  if (method === "initialize") return { protocolVersion: params?.protocolVersion || "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "leaka", version: "0.1.0" } };
+  if (method === "initialize") return { protocolVersion: params?.protocolVersion || "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "leaka", version: "0.1.1" } };
   if (method === "ping") return {};
   if (method === "tools/list") return { tools: TOOLS };
   if (method === "tools/call") {

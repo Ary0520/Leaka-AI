@@ -25,7 +25,8 @@ export function ensureBrowser() {
 const has = (cmd) => spawnSync(cmd, ["--version"], { stdio: "ignore", shell: WIN }).status === 0;
 
 const APIS = {
-  openrouter: { key: "OPENROUTER_API_KEY", base: "https://openrouter.ai/api/v1", model: "anthropic/claude-haiku-5.5" },
+  openrouter: { key: "OPENROUTER_API_KEY", base: "https://openrouter.ai/api/v1", model: "anthropic/claude-haiku-5.5",
+    headers: { "HTTP-Referer": "https://www.leaka.live", "X-OpenRouter-Title": "Leaka" } },
   anthropic: { key: "ANTHROPIC_API_KEY", base: "https://api.anthropic.com/v1", model: "claude-haiku-5-5" },
   openai: { key: "OPENAI_API_KEY", base: "https://api.openai.com/v1", model: "gpt-5.6-terra" },
 };
@@ -38,7 +39,7 @@ export function pickEngine(o, env = process.env, installed = has) {
     return { name: "claude", model: o.model };
   }
   for (const [name, a] of Object.entries(APIS)) {
-    if ((!named || named === name) && env[a.key]) return { name: "api", provider: name, base: a.base, key: env[a.key], model: o.model || a.model };
+    if ((!named || named === name) && env[a.key]) return { name: "api", provider: name, base: a.base, headers: a.headers, key: env[a.key], model: o.model || a.model };
   }
   throw new Error(
     named
@@ -111,7 +112,7 @@ async function connectBrowser(o) {
     waiting.set(++id, ok);
     p.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n");
   })]);
-  await send("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "leaka", version: "0.1.0" } });
+  await send("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "leaka", version: "0.1.1" } });
   p.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
   const tools = (await send("tools/list", {})).result.tools.filter((t) => !BLOCKED.includes(t.name));
   return { tools, call: async (name, args) => (await send("tools/call", { name, arguments: args })).result, close: () => p.kill() };
@@ -120,7 +121,7 @@ async function connectBrowser(o) {
 async function chat(engine, body) {
   for (let tries = 0; ; tries++) {
     const r = await fetch(`${engine.base}/chat/completions`, {
-      method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${engine.key}` },
+      method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${engine.key}`, ...engine.headers },
       body: JSON.stringify({ model: engine.model, ...body }),
     }).catch((e) => ({ ok: false, status: 0, text: async () => e.message }));
     if (r.ok) return r.json();

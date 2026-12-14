@@ -1,0 +1,64 @@
+name: Images
+
+# Publishing a GitHub release builds the images that deploy/docker-compose.yml uses, for Intel and ARM.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release's tag, such as v0.1.1
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+  REGISTRY: ghcr.io/ary0520
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        image: [backend, frontend, demo-app]
+        arch: [amd64, arm64]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ github.token }}" }
+      - name: Build and push
+        env:
+          IMAGE: ${{ matrix.image }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          args=()
+          if [ "$IMAGE" = frontend ]; then
+            args=(--build-arg NEXT_PUBLIC_BACKEND_URL=http://backend:8000 --build-arg NEXT_PUBLIC_LEAKA_AUTH_MODE=local)
+          fi
+          name="$REGISTRY/leaka-$IMAGE:${TAG#v}-$ARCH"
+          docker build "${args[@]}" -t "$name" \
+            --label org.opencontainers.image.source=https://github.com/Ary0520/Leaka-AI \
+            --label org.opencontainers.image.licenses=AGPL-3.0-only "./$IMAGE"
+          docker push "$name"
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        image: [backend, frontend, demo-app]
+    steps:
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ github.token }}" }
+      - name: One name for both kinds of machine
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          name="$REGISTRY/leaka-$IMAGE" v="${TAG#v}"
+          docker buildx imagetools create -t "$name:$v" -t "$name:latest" "$name:$v-amd64" "$name:$v-arm64"

@@ -1,6 +1,6 @@
 {
   "name": "leaka",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Point it at your web app. It uses the app like a person would and reports the bugs it can reproduce.",
   "mcpName": "io.github.Ary0520/leaka",
   "type": "module",

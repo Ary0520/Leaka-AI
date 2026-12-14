@@ -3,14 +3,14 @@
   "name": "io.github.Ary0520/leaka",
   "title": "Leaka",
   "description": "Uses your web app in a real browser like a person would. Reports only bugs it can reproduce twice.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "websiteUrl": "https://www.leaka.live",
   "repository": { "url": "https://github.com/Ary0520/Leaka-AI", "source": "github" },
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/Ary0520/Leaka-AI/releases/download/v0.1.0/leaka.mcpb",
-      "version": "0.1.0",
+      "identifier": "https://github.com/Ary0520/Leaka-AI/releases/download/v0.1.1/leaka.mcpb",
+      "version": "0.1.1",
       "transport": { "type": "stdio" }
     }
   ]

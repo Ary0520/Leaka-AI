@@ -103,7 +103,7 @@ jobs:
   leaka:
     runs-on: ubuntu-latest
     steps:
-      - uses: Ary0520/Leaka-AI@v0.1.0
+      - uses: Ary0520/Leaka-AI@v0.1.1
         with:
           url: https://your-preview-url.example.com
         env:
@@ -132,6 +132,25 @@ Database: PostgreSQL (with pgvector) in Docker Compose; SQLite works for local d
 
 You need Docker with Compose, and a model API key (or [Ollama](https://ollama.com) on the same machine).
 
+Nothing to clone or build:
+
+```bash
+mkdir leaka && cd leaka
+curl -O https://raw.githubusercontent.com/Ary0520/Leaka-AI/main/deploy/docker-compose.yml
+printf 'SECRET_STORE_KEY=%s\nLEAKA_PASSWORD=%s\n' "$(openssl rand -base64 32 | tr '+/' '-_')" "$(openssl rand -hex 8)" > .env
+docker compose up -d
+cat .env   # your password is in here
+```
+
+Open **http://localhost:3000**, sign in as `leaka` with that password, and add your model key in **Settings**. It
+downloads a few GB the first time (Chromium and the embedding libraries), for Intel and ARM. Keep `.env`: stored
+keys and passwords can't be read without `SECRET_STORE_KEY`.
+
+**On a server:** also put `LEAKA_PUBLISH_HOST=0.0.0.0` in `.env`, and HTTPS in front before you use it over the
+internet. Anyone with the password is the admin.
+
+### Build it from source
+
 ```bash
 git clone https://github.com/Ary0520/Leaka-AI.git && cd Leaka-AI
 cp .env.example .env
@@ -140,22 +159,21 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Then open **http://localhost:3000**. There is no login: Leaka runs in single-user local mode, and you are the
-admin. The API docs are at http://localhost:8000/docs. The first build downloads a few GB (Chromium and the
-embedding libraries), so give it a few minutes.
+Then open **http://localhost:3000**. This version has no password: Leaka runs in single-user local mode, and you
+are the admin. The API docs are at http://localhost:8000/docs.
 
-If `SECRET_STORE_KEY` is missing, Compose stops with a message telling you to set it. Compose publishes every
+If `SECRET_STORE_KEY` is missing, Compose stops with a message telling you to set it. This Compose file publishes every
 port on `127.0.0.1` only, because local mode has no login: anyone who can reach the port is the admin. The
 API refuses to start in local mode on a non-local address unless you set `LEAKA_LOCAL_MODE_ALLOW_REMOTE=true`
 (only do that behind your own authentication).
 
 ### Try the demo app
 
-Compose also starts a small sample shop (`demo-app`, http://localhost:8080) and, on first start, creates an
+Compose also starts a small sample shop (`demo-app`) and, on first start, creates an
 application, an environment holding its demo login, and three example tests for you
 (set `LEAKA_SEED_DEMO=false` to skip, or create them later with `POST /api/demo/sample-app`).
 
-1. Open http://localhost:3000, go to **Tests**, and run **Sign in and see the dashboard**. It should pass.
+1. Open http://localhost:3000, go to **Test Cases & Suites**, and run **Sign in and see the dashboard**. It should pass.
 2. Run **Create a new order**. It should pass.
 3. Run **Checkout: promo code SAVE10 takes $10 off**. It **fails on purpose**: the demo app adds $10 instead
    of subtracting it, so the total is $110.00, not $90.00. Open the run to see the screenshots, the steps and

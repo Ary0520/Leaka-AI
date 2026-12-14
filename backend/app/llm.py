@@ -57,6 +57,11 @@ def _clean_message_payloads(msg: Any) -> None:
             if "function" in tc and "arguments" in tc["function"] and isinstance(tc["function"]["arguments"], str):
                 tc["function"]["arguments"] = _extract_clean_json(tc["function"]["arguments"])
 
+# Tells OpenRouter which app a request came from, so Leaka shows in its public app list.
+# Only these two values are added to what the request already contains.
+OPENROUTER_APP_HEADERS = {"HTTP-Referer": "https://www.leaka.live", "X-OpenRouter-Title": "Leaka"}
+
+
 def _rejects_forced_tool(model: str) -> bool:
     """Claude Opus 5.5, Sonnet 5.5, Fable and Mythos answer 400 to a forced tool call."""
     return bool(re.search(r"(opus|sonnet)-5[.-]5|fable|mythos", model.lower()))
@@ -192,7 +197,7 @@ def get_llm(owner_id: str | None = None) -> Any:
                     raise ModelProviderError(message=str(exc), model=self.name) from exc
 
         cls = ClaudeOverOpenRouter if mod.startswith("anthropic/") else SafeChatOpenRouter
-        return cls(model=mod, api_key=key, temperature=0.0)
+        return cls(model=mod, api_key=key, temperature=0.0, default_headers=OPENROUTER_APP_HEADERS)
 
     if provider == "ollama":
         from browser_use.llm import ChatOllama  # type: ignore[import]
