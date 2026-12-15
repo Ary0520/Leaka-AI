@@ -11,6 +11,8 @@ then shows you what broke, with screenshots, in your own dashboard.
 
 [Website](https://www.leaka.live) · [Run it](#run-it-yourself) · [Compare](https://www.leaka.live/alternatives) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
+[![Leaka MCP server](https://mcprush.com/badge/leaka-mcp/card.svg)](https://mcprush.com/to/leaka-mcp?ref=badge)
+
 ![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)
 ![Status: alpha](https://img.shields.io/badge/status-alpha-orange)
 
